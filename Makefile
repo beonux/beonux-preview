@@ -2,6 +2,7 @@
 
 # The reader needs Linux and libpoppler-glib-dev. Elsewhere `cargo test` checks the rest.
 check:
+	@python3 scripts/check_names.py
 	@cargo fmt --all --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings
 	@cargo test --locked --workspace

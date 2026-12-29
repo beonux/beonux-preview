@@ -255,10 +255,10 @@ mod linux {
         opened.ask(PLAIN, &[part(0, 0, 0, 400, 100)]);
         let (_, held) = opened.picture();
         let bytes = content(&held);
-        let dark = bytes.chunks_exact(4).filter(|point| point[0] < 64).count();
+        let dark = bytes.as_chunks::<4>().0.iter().filter(|point| point[0] < 64).count();
         assert!((1_000..8_000).contains(&dark), "{dark} dark points");
         if let Some(place) = std::env::var_os("BEONUX_PREVIEW_PICTURE") {
-            let grey: Vec<u8> = bytes.chunks_exact(4).map(|point| point[0]).collect();
+            let grey: Vec<u8> = bytes.as_chunks::<4>().0.iter().map(|point| point[0]).collect();
             std::fs::write(place, [b"P5 400 100 255\n", &grey[..]].concat()).unwrap();
         }
     }
