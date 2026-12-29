@@ -12,14 +12,23 @@ reports=$(mktemp -d)
 trap 'rm -r "$reports"' EXIT
 export CARGO_TARGET_DIR=$target LLVM_PROFILE_FILE="$reports/%p-%m%c.profraw"
 export RUSTFLAGS="-Cinstrument-coverage -Cllvm-args=-runtime-counter-relocation"
-cargo test --locked --workspace --lib --tests >"$reports/tests.log" 2>&1 || { cat "$reports/tests.log"; exit 1; }
+[ $# -gt 0 ] || set -- --workspace --exclude beonux-preview
+# The reader is a program of its own, which the tests start.
+cargo build --locked -p beonux-preview-reader >"$reports/build.log" 2>&1 || { cat "$reports/build.log"; exit 1; }
+cargo test --locked --lib --tests "$@" >"$reports/tests.log" 2>&1 || { cat "$reports/tests.log"; exit 1; }
 programs=()
 while read -r program; do programs+=(--object "$program"); done \
   < <(sed -n 's/^ *Running .*(\(.*\))$/\1/p' "$reports/tests.log")
-# The reader is a program of its own, which the tests start.
-programs+=(--object "$target/debug/beonux-preview-reader")
+# The try of the window answers for the lines of the window only.
+if [[ "$*" == *--exclude* ]]; then
+  programs+=(--object "$target/debug/beonux-preview-reader")
+  others='/app/'
+else
+  programs+=(--object "$target/debug/beonux-preview")
+  others='/core/|/reader/'
+fi
 "$tools/llvm-profdata" merge --sparse "$reports"/*.profraw -o "$reports/all.profdata"
-common=("${programs[@]:1}" --instr-profile "$reports/all.profdata" --ignore-filename-regex '/tests/|/rustc|/\.cargo/')
+common=("${programs[@]:1}" --instr-profile "$reports/all.profdata" --ignore-filename-regex "$others|/tests/|/rustc|/\.cargo/")
 "$tools/llvm-cov" report "${common[@]}"
 "$tools/llvm-cov" show "${common[@]}" --show-line-counts-or-regions=false |
   awk '/^\/.*:$/ { file = $0 } /^ *[0-9]+\| *0\|/ { print file, $0; missed = 1 } END { exit missed }'

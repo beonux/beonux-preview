@@ -186,3 +186,11 @@ fn the_quick_search_finds_what_a_slow_one_finds() {
         }
     }
 }
+
+#[test]
+fn a_sheet_lies_in_the_middle_below_the_one_before() {
+    let column = Column::new(&[A4, WIDE], PLAIN, 13);
+    assert_eq!(column.sheet(0), Some(((1_123 - 794) / 2, 0, 794, 1_123)));
+    assert_eq!(column.sheet(1), Some((0, 1_123 + 13, 1_123, 794)));
+    assert_eq!(column.sheet(2), None);
+}

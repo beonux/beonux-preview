@@ -1,4 +1,4 @@
-.PHONY: check test bench fuzz coverage lean
+.PHONY: check window test bench fuzz coverage lean
 
 # The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
 check:
@@ -7,7 +7,13 @@ check:
 	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings
 	@cargo clippy --manifest-path fuzz/Cargo.toml --locked -- -D warnings
-	@cargo test --locked --workspace
+	@cargo test --locked --workspace --exclude beonux-preview
+
+# The window. Needs GTK 4.16 or later and xvfb, for a screen that nobody sees.
+window:
+	@cargo build --locked -p beonux-preview-reader
+	@GDK_BACKEND=x11 GSK_RENDERER=cairo GSETTINGS_BACKEND=memory GTK_A11Y=none LC_ALL=C.UTF-8 \
+		xvfb-run -a bash scripts/coverage.sh -p beonux-preview
 
 test: check
 

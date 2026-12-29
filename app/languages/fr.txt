@@ -1,0 +1,27 @@
+# English = French. One text in each line.
+Preview = Aperçu
+Open… = Ouvrir…
+Open = Ouvrir
+Open a picture or a PDF = Ouvrir une image ou un PDF
+It is only shown. Nothing changes the file. = Le fichier est seulement affiché. Rien ne le modifie.
+Pictures and PDF files = Images et fichiers PDF
+Previous page = Page précédente
+Next page = Page suivante
+Smaller = Réduire
+Larger = Agrandir
+As wide as the window = Sur toute la largeur
+Turn to the right = Tourner à droite
+Opening… = Ouverture…
+Password = Mot de passe
+{} is locked = {} est protégé
+Its password opens it. Preview does not keep it. = Son mot de passe l’ouvre. Aperçu ne le garde pas.
+This password does not open it. Try again. = Ce mot de passe ne l’ouvre pas. Réessayez.
+{} cannot be shown = Impossible d’afficher {}
+It is damaged, or it is neither a picture nor a PDF. = Le fichier est endommagé, ou ce n’est ni une image ni un PDF.
+It has no pages. = Il ne contient aucune page.
+It has more than 100,000 pages. = Il contient plus de 100 000 pages.
+It could not be opened. Check that it is still there and that you may read it. = Impossible de l’ouvrir. Vérifiez qu’il existe toujours et que vous avez le droit de le lire.
+# The first text that fits is taken, so a longer one stands before a shorter one.
+Page {} of {}, {} % = Page {} sur {}, {} %
+{} of {} = {} sur {}
+{} % = {} %

@@ -42,3 +42,19 @@ jobs:
           oldest=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
           rustup toolchain install "$oldest" --profile minimal
           cargo "+$oldest" test --locked --target-dir "$RUNNER_TEMP/oldest"
+
+  # GTK reads our style sheet from version 4.16 on, which the systems above do not have.
+  window:
+    name: The window
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install poppler and GTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev
+      - run: rustup component add llvm-tools
+      - run: make window

@@ -7,4 +7,5 @@
 - The locked process that draws the pages of a PDF, turned and at any size.
 - PDF files with a password, also one with accents.
 - Pictures: PNG, JPEG and TIFF, upright however the camera was held, up to 100 million points.
+- The window: open, turn pages, enlarge, rotate and type a password, in light and dark, in English and French.
 - The letters of a page with their places, and with them search, marking and copying.

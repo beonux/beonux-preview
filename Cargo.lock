@@ -11,7 +11,27 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 [[package]]
 name = "beonux-common"
 version = "0.0.1"
-source = "git+https://github.com/beonux/beonux-common?rev=e6112d7#e6112d74e9a542bf6540cf3cc591ee2ce43e8cb2"
+source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
+
+[[package]]
+name = "beonux-look"
+version = "0.0.1"
+source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
+dependencies = [
+ "field-offset",
+ "gtk4",
+]
+
+[[package]]
+name = "beonux-preview"
+version = "0.0.1"
+dependencies = [
+ "beonux-common",
+ "beonux-look",
+ "beonux-preview-core",
+ "beonux-texts",
+ "gtk4",
+]
 
 [[package]]
 name = "beonux-preview-core"
@@ -28,6 +48,11 @@ dependencies = [
  "gtk4",
  "poppler-rs",
 ]
+
+[[package]]
+name = "beonux-texts"
+version = "0.0.1"
+source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
 
 [[package]]
 name = "bitflags"

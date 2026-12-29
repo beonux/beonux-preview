@@ -4,7 +4,7 @@
 
 Beonux Preview shows one file in one window: a picture or a PDF. It opens a file from Files, from another app or from its own button.
 
-This page says what will be built. The arithmetic of the pages and the reader exist. The window does not.
+This page says what will be built. The steps at the end say what exists.
 
 ## What must hold
 
@@ -79,7 +79,7 @@ Information shows what the file says about itself: name, kind, size, day, camera
 
 ## Limits
 
-Each limit becomes a check. They are aims until the first window is measured.
+Each limit becomes a check. Memory is still an aim. Measured on 29 December 2026 in a virtual machine without a graphics card, with a PDF of 40 pages: 118 MB for the window and 22 MB for the reader, 20 MB too much. An empty window of GTK takes nearly as much, so the image on a real computer decides what the limit can be.
 
 | What | Limit |
 | :--- | :--- |
@@ -105,6 +105,6 @@ Each step ends with tests of every line, benchmarks and the proofs that belong t
 1. Where pages lie and what is seen. Done.
 2. The words between window and reader, over the hand-over of beonux-common. Done.
 3. The reader for PDF, with passwords and letters, and for pictures. Done.
-4. The window with its bar, in light and dark, in English and French.
-5. Search, copying text, print, links.
+4. The window with its bar, in light and dark, in English and French. Done, but for information, print and share, which come with step 5.
+5. Information, share, search, copying text, print, links.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

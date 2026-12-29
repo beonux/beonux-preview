@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What GTK asks of the widget.
+#![allow(missing_docs)]
+
+use std::cell::{Cell, RefCell};
+use std::marker::PhantomData;
+
+use beonux_preview_core::ask::Look;
+use beonux_preview_core::sight::{Sight, Zoom};
+use beonux_preview_core::view::{Part, Size};
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+use gtk::{gdk, glib};
+
+use super::{News, Shown, drawing};
+use crate::book::Book;
+
+type Tell = Box<dyn Fn(News)>;
+
+#[derive(Default, glib::Properties)]
+#[properties(wrapper_type = super::Sheet)]
+pub struct Sheet {
+    #[property(get, set = Self::set_across, nullable, override_interface = gtk::Scrollable)]
+    hadjustment: RefCell<Option<gtk::Adjustment>>,
+    #[property(get, set = Self::set_down, nullable, override_interface = gtk::Scrollable)]
+    vadjustment: RefCell<Option<gtk::Adjustment>>,
+    #[property(get = Self::policy, set = Self::set_policy, override_interface = gtk::Scrollable)]
+    hscroll_policy: PhantomData<gtk::ScrollablePolicy>,
+    #[property(get = Self::policy, set = Self::set_policy, override_interface = gtk::Scrollable)]
+    vscroll_policy: PhantomData<gtk::ScrollablePolicy>,
+    /// The bars are being moved to what is seen, so they do not ask for a scroll.
+    moving: Cell<bool>,
+    pub(super) tell: RefCell<Option<Tell>>,
+    /// Counts the files, so that nothing of the last one is heard.
+    pub(super) visit: Cell<u64>,
+    pub(super) book: RefCell<Option<Book>>,
+    pub(super) count: Cell<usize>,
+    pub(super) sizes: RefCell<Vec<Size>>,
+    pub(super) sight: RefCell<Option<Sight>>,
+    pub(super) shown: RefCell<Vec<Shown>>,
+    pub(super) asked: RefCell<Option<(Look, Vec<Part>)>>,
+    /// Parts that are still to come.
+    pub(super) waiting: Cell<usize>,
+    /// Something else is seen since the last question.
+    pub(super) again: Cell<bool>,
+}
+
+#[glib::object_subclass]
+impl ObjectSubclass for Sheet {
+    const NAME: &'static str = "BeonuxPreviewSheet";
+    type Type = super::Sheet;
+    type ParentType = gtk::Widget;
+    type Interfaces = (gtk::Scrollable,);
+}
+
+#[glib::derived_properties]
+impl ObjectImpl for Sheet {
+    fn constructed(&self) {
+        self.parent_constructed();
+        self.pinch();
+        self.wheel();
+    }
+
+    fn dispose(&self) {
+        self.book.take();
+    }
+}
+
+impl WidgetImpl for Sheet {
+    fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+        self.parent_size_allocate(width, height, baseline);
+        self.obj().fit_in();
+    }
+
+    fn snapshot(&self, snapshot: &gtk::Snapshot) {
+        if let Some(sight) = &*self.sight.borrow() {
+            drawing::draw(snapshot, sight, &self.shown.borrow(), self.obj().scale());
+        }
+    }
+}
+
+impl ScrollableImpl for Sheet {}
+
+impl Sheet {
+    fn set_across(&self, bar: Option<gtk::Adjustment>) {
+        self.listen_to(bar.as_ref());
+        self.hadjustment.replace(bar);
+    }
+
+    fn set_down(&self, bar: Option<gtk::Adjustment>) {
+        self.listen_to(bar.as_ref());
+        self.vadjustment.replace(bar);
+    }
+
+    /// It says how much room a widget wants. The pages take what they get.
+    fn policy(&self) -> gtk::ScrollablePolicy {
+        gtk::ScrollablePolicy::Minimum
+    }
+
+    fn set_policy(&self, _: gtk::ScrollablePolicy) {}
+
+    fn listen_to(&self, bar: Option<&gtk::Adjustment>) {
+        let Some(bar) = bar else { return };
+        let sheet = self.obj().downgrade();
+        bar.connect_value_changed(move |_| {
+            if let Some(sheet) = sheet.upgrade() {
+                sheet.imp().scrolled();
+            }
+        });
+    }
+
+    /// A person has moved a bar, by wheel, finger or key.
+    fn scrolled(&self) {
+        if self.moving.get() {
+            return;
+        }
+        let scale = self.obj().scale();
+        let far = |bar: &RefCell<Option<gtk::Adjustment>>| bar.borrow().as_ref().map_or(0.0, |bar| bar.value() * scale);
+        let (left, top) = (far(&self.hadjustment), far(&self.vadjustment));
+        self.obj().change(|sight| sight.scroll(left as u32, top as u64));
+    }
+
+    /// Put the bars where the pages are.
+    pub(super) fn move_bars(&self, [across, down]: [[f64; 3]; 2]) {
+        let scale = self.obj().scale();
+        self.moving.set(true);
+        for (bar, sides) in [(&self.hadjustment, across), (&self.vadjustment, down)] {
+            let [value, whole, seen] = sides.map(|side| side / scale);
+            // A copy, as what listens to the bar may ask for it.
+            let bar = bar.borrow().clone();
+            bar.iter()
+                .for_each(|bar| bar.configure(value, 0.0, whole.max(seen), seen * 0.1, seen * 0.9, seen));
+        }
+        self.moving.set(false);
+    }
+
+    /// Two fingers make it larger and smaller, on a screen or a touchpad.
+    fn pinch(&self) {
+        let pinch = gtk::GestureZoom::new();
+        let first = std::rc::Rc::new(Cell::new(0));
+        let sheet = self.obj().downgrade();
+        let dots = std::rc::Rc::clone(&first);
+        pinch.connect_begin(move |_, _| {
+            let sight = sheet
+                .upgrade()
+                .and_then(|sheet| Some(sheet.imp().sight.borrow().as_ref()?.look().dots));
+            dots.set(sight.unwrap_or_default());
+        });
+        let sheet = self.obj().downgrade();
+        pinch.connect_scale_changed(move |pinch, grown| {
+            let (x, y) = pinch.bounding_box_center().unwrap_or_default();
+            let dots = (f64::from(first.get()) * grown) as u32;
+            sheet.upgrade().iter().for_each(|sheet| {
+                let [x, y] = [x, y].map(|side| (side * sheet.scale()) as u32);
+                sheet.change(|sight| sight.zoom(Zoom::Dots(dots), x, y));
+            });
+        });
+        self.obj().add_controller(pinch);
+    }
+
+    /// The wheel with Ctrl makes it larger and smaller, around the pointer.
+    fn wheel(&self) {
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let sheet = self.obj().downgrade();
+        let at = std::rc::Rc::new(Cell::new(None));
+        let pointer = gtk::EventControllerMotion::new();
+        let place = std::rc::Rc::clone(&at);
+        pointer.connect_motion(move |_, x, y| place.set(Some((x, y))));
+        wheel.connect_scroll(move |wheel, _, turned| {
+            let held = wheel.current_event_state().contains(gdk::ModifierType::CONTROL_MASK);
+            let sheet = sheet.upgrade();
+            sheet.map_or(glib::Propagation::Proceed, |sheet| {
+                sheet.turn_wheel(held, turned, at.get())
+            })
+        });
+        self.obj().add_controller(pointer);
+        self.obj().add_controller(wheel);
+    }
+}
+
+/// Where each bar is, how long the whole is, and how much of it is seen.
+pub(super) fn bars(sight: &Sight) -> [[f64; 3]; 2] {
+    let (column, frame) = (sight.column(), sight.frame());
+    [
+        [frame.left.into(), column.width().into(), frame.width.into()],
+        [frame.top as f64, column.height() as f64, frame.height.into()],
+    ]
+}

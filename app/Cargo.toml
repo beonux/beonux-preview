@@ -1,0 +1,27 @@
+[package]
+name = "beonux-preview"
+description = "Shows a picture or a PDF in one window"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.92"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
+beonux-look = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
+beonux-preview-core = { path = "../core" }
+beonux-texts = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
+gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_12"] }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "beonux-preview"
+test = false
+
+[[test]]
+name = "window"
+harness = false

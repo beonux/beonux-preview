@@ -222,6 +222,13 @@ impl Column {
         })
     }
 
+    /// Where a page lies: its left and its upper edge, its width and its height.
+    #[must_use]
+    pub fn sheet(&self, page: usize) -> Option<(u32, u64, u32, u32)> {
+        let sheet = self.sheets.get(page)?;
+        Some(((self.width - sheet.width) / 2, sheet.top, sheet.width, sheet.height))
+    }
+
     /// The place at so many points from the top.
     #[must_use]
     pub fn place(&self, top: u64) -> Place {
