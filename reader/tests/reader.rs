@@ -27,7 +27,7 @@ mod linux {
     const PLACE: usize = 400 * 400 * 4;
 
     pub fn main() {
-        let tries: [(&str, fn()); 9] = [
+        let tries: [(&str, fn()); 12] = [
             ("the sizes of all pages come first", sizes),
             ("a part has the colours of the page", colours),
             ("a turned page has its corner elsewhere", turned),
@@ -36,6 +36,9 @@ mod linux {
             ("many sizes come in several pieces", many_pages),
             ("a file that is no PDF is told", broken),
             ("a PDF without pages is told", empty),
+            ("a PDF with too many pages is told", large),
+            ("a PDF with a password is told", locked),
+            ("a reader that is not started by the window says why", alone),
             ("a cut or changed PDF never hangs the window", damaged),
         ];
         for (name, attempt) in tries {
@@ -207,6 +210,8 @@ mod linux {
     fn colours() {
         let mut opened = open(&pdf(&[(100, 100), (200, 300)]));
         opened.sizes().unwrap();
+        // A note that only a newer reader knows changes nothing.
+        opened.window.remote().note(200, 7).unwrap();
         // The second page is red up to 100 from the left and 150 from the top.
         opened.ask(PLAIN, &[part(1, 80, 130, 40, 40)]);
         let (page, held) = opened.picture();
@@ -293,6 +298,37 @@ mod linux {
 
     fn empty() {
         assert_eq!(open(&pdf(&[])).sizes(), Err(Trouble::Empty));
+    }
+
+    /// The file says that it has this many pages. Its table has room for them, or poppler counts none.
+    fn large() {
+        let one = String::from_utf8(pdf(&[(9, 9)])).unwrap();
+        let (start, end) = one.split_once("trailer<</Size 5").expect("a file of four objects");
+        let free = "0000000000 65535 f \n".repeat(100_000);
+        let many = format!("{start}{free}trailer<</Size 100005{end}")
+            .replace("xref\n0 5\n", "xref\n0 100005\n")
+            .replace("/Count 1>>", "/Count 100001>>");
+        assert_eq!(open(many.as_bytes()).sizes(), Err(Trouble::Large));
+    }
+
+    /// Encrypted with 40 bits, by a password that no reader knows.
+    fn locked() {
+        let words = "00".repeat(32);
+        let lock = format!("/Encrypt<</Filter/Standard/V 1/R 2/O<{words}>/U<{words}>/P -4>>/ID[<00><00>]/Root");
+        let one = String::from_utf8(pdf(&[(9, 9)])).unwrap();
+        assert_eq!(
+            open(one.replace("/Root", &lock).as_bytes()).sizes(),
+            Err(Trouble::Locked)
+        );
+    }
+
+    fn alone() {
+        let ended = Command::new(env!("CARGO_BIN_EXE_beonux-preview-reader"))
+            .output()
+            .unwrap();
+        assert!(!ended.status.success());
+        let said = String::from_utf8(ended.stderr).unwrap();
+        assert_eq!(said, "beonux-preview-reader: COUNT and SIZE are needed\n");
     }
 
     /// Cut a good PDF at many places, and change a byte at many. Whatever poppler makes of it,

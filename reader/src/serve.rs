@@ -86,6 +86,7 @@ fn listen(mut orders: Orders, tell: &Sender<Wish>) {
                     let _ = tell.send(Wish { turn, look, part });
                 }
             }
+            // A place that is free again, or a note that this reader does not know.
             _ => {}
         }
     }

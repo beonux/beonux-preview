@@ -16,8 +16,10 @@ cargo test --locked --workspace --lib --tests >"$reports/tests.log" 2>&1 || { ca
 programs=()
 while read -r program; do programs+=(--object "$program"); done \
   < <(sed -n 's/^ *Running .*(\(.*\))$/\1/p' "$reports/tests.log")
+# The reader is a program of its own, which the tests start.
+programs+=(--object "$target/debug/beonux-preview-reader")
 "$tools/llvm-profdata" merge --sparse "$reports"/*.profraw -o "$reports/all.profdata"
-common=("${programs[@]:1}" --instr-profile "$reports/all.profdata" --ignore-filename-regex '/tests/|/rustc/|/\.cargo/')
+common=("${programs[@]:1}" --instr-profile "$reports/all.profdata" --ignore-filename-regex '/tests/|/rustc|/\.cargo/')
 "$tools/llvm-cov" report "${common[@]}"
 "$tools/llvm-cov" show "${common[@]}" --show-line-counts-or-regions=false |
   awk '/^\/.*:$/ { file = $0 } /^ *[0-9]+\| *0\|/ { print file, $0; missed = 1 } END { exit missed }'
