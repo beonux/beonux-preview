@@ -22,3 +22,8 @@ workspace = true
 [[test]]
 name = "reader"
 harness = false
+
+# Never built. GTK's macros take field-offset, and before 0.3.6 that brought a memoffset which
+# reads memory that nobody wrote (GHSA-wfg4-322g-9vqv).
+[target.'cfg(any())'.dependencies]
+field-offset = "0.3.6"
