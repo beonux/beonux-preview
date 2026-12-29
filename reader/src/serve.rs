@@ -125,36 +125,39 @@ fn wish(tell: &Sender<Wish>, turn: u32, what: What) {
     let _ = tell.send(Wish { turn, what });
 }
 
-/// Open the file, with a password or without.
+/// Open the file, with a password if it is locked.
 ///
-/// A file may have been locked with the bytes of UTF-8 or with those of Latin-1. poppler tries
-/// both, but after its second try the document has no pages (seen with 26.07). It turns the
-/// password into Latin-1 for the first try, so words whose Latin-1 is the UTF-8 of the password
-/// make that one the first.
+/// A file may have been locked with the bytes of UTF-8 or with those of Latin-1. poppler turns
+/// the password into Latin-1 and tries again with UTF-8 when that is wrong, but its second try
+/// does not work: 26.07 finds no pages then, and 24.02 calls the file broken. So both are first
+/// tries here. For UTF-8 poppler gets words whose Latin-1 is the UTF-8 of the password.
 fn open(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Document, Trouble> {
-    let words = password.unwrap_or_default();
-    let bytes: String = words.bytes().map(char::from).collect();
-    open_once(file, &bytes).or_else(|trouble| match trouble {
-        Trouble::Locked if bytes != words => open_once(file, words),
-        _ => Err(trouble),
-    })
-}
-
-fn open_once(file: &OwnedFd, password: &str) -> std::result::Result<Document, Trouble> {
-    let again = file.try_clone().map_err(|_| Trouble::Broken)?;
-    let password = Some(password).filter(|words| !words.is_empty());
-    let document = Document::from_fd(again.into_raw_fd(), password).map_err(|error| {
-        if error.matches(poppler::Error::Encrypted) {
-            Trouble::Locked
-        } else {
-            Trouble::Broken
+    let document = match (open_once(file, None), password) {
+        (Err(Trouble::Locked), Some(words)) => {
+            let bytes: String = words.bytes().map(char::from).collect();
+            open_once(file, Some(&bytes))
+                .or_else(|_| open_once(file, Some(words)))
+                // The file asked for a password, so it is not broken: the password is wrong.
+                .map_err(|_| Trouble::Locked)
         }
-    })?;
+        (found, _) => found,
+    }?;
     match usize::try_from(document.n_pages()) {
         Ok(1..=PAGES) => Ok(document),
         Ok(0) | Err(_) => Err(Trouble::Empty),
         Ok(_) => Err(Trouble::Large),
     }
+}
+
+fn open_once(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Document, Trouble> {
+    let again = file.try_clone().map_err(|_| Trouble::Broken)?;
+    Document::from_fd(again.into_raw_fd(), password).map_err(|error| {
+        if error.matches(poppler::Error::Encrypted) {
+            Trouble::Locked
+        } else {
+            Trouble::Broken
+        }
+    })
 }
 
 /// An open document and the window that looks at it.
