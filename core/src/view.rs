@@ -35,6 +35,18 @@ impl Size {
         }
     }
 
+    /// From left to right.
+    #[must_use]
+    pub fn width(self) -> u32 {
+        self.width
+    }
+
+    /// From top to bottom.
+    #[must_use]
+    pub fn height(self) -> u32 {
+        self.height
+    }
+
     /// The size after some quarter turns.
     #[must_use]
     pub fn turned(self, quarters: u8) -> Self {
