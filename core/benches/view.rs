@@ -3,10 +3,12 @@
 //! to read the head of a photo.
 #![allow(missing_docs)]
 
+use std::cell::RefCell;
 use std::hint::black_box;
 use std::time::Instant;
 
 use beonux_preview_core::photo;
+use beonux_preview_core::sight::Sight;
 use beonux_preview_core::text::{Area, Letter, Text, write};
 use beonux_preview_core::view::{Column, Frame, Size};
 
@@ -27,6 +29,8 @@ fn main() {
         (0..times).for_each(work);
         start.elapsed().as_nanos() / u128::from(times)
     };
+    let sight = RefCell::new(Sight::new(pages.clone(), 96, 13));
+    sight.borrow_mut().resize(1_280, 720);
     // A full page of a book: 5,000 letters.
     let line = "The quick brown fox jumps over the lazy dog and runs away again.\n";
     let area = Area::new([0, 0, 500, 1_000]);
@@ -62,6 +66,14 @@ fn main() {
                 black_box(look(u64::from(at) * 113));
             }),
             10_000,
+        ),
+        (
+            "one step larger in a book, and what to draw",
+            time(200, &|at| {
+                sight.borrow_mut().step(at % 2 == 0, 640, 360);
+                black_box(sight.borrow().parts());
+            }),
+            4_000_000,
         ),
         (
             "find words in the 5,000 letters of a page",

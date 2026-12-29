@@ -6,5 +6,6 @@
 
 pub mod ask;
 pub mod photo;
+pub mod sight;
 pub mod text;
 pub mod view;

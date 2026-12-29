@@ -43,7 +43,7 @@ draws PDF pages. PDF: a file of finished pages.
 
 ### The data
 
-A file is its open file, its name, its kind (picture or PDF) and a list of page sizes in hundredths of a point. A picture is a PDF of one page to everything but the reader. What a person looks at is a place (the page, and how far down in it), the dots for an inch, and the quarter turns. All that the window asks for follows from these three. `core/src/view.rs` holds this arithmetic in whole numbers.
+A file is its open file, its name, its kind (picture or PDF) and a list of page sizes in hundredths of a point. A picture is a PDF of one page to everything but the reader. What a person looks at is a place (the page, and how far down in it), the dots for an inch, and the quarter turns. All that the window asks for follows from these three. `core/src/view.rs` holds this arithmetic in whole numbers, and `core/src/sight.rs` holds what a person looks at: the window tells it of each scroll, press and pinch, and asks which parts to draw. The place under a finger stays there when the size changes.
 
 ### The reader
 
