@@ -25,8 +25,16 @@ pub const WHERE: u8 = 2;
 /// The sides of the part at the last [`WHERE`]. The reader draws it now.
 pub const DRAW: u8 = 3;
 
+/// A note of the window: the letters of this page are wanted.
+pub const LETTERS: u8 = 4;
+
+/// The longest password in bytes that the reader takes.
+pub const PASSWORD: usize = 1_024;
+
 /// What the bytes of the reader are about: the sizes of pages, in their order.
 pub const SIZES: u8 = 1;
+/// Or the letters of a page, behind [`write_head`].
+pub const TEXT: u8 = 2;
 /// A note of the reader: why it shows nothing. See [`Trouble`].
 pub const TROUBLE: u8 = 1;
 /// A note of the reader: how many pages there are. Their sizes follow.
@@ -91,6 +99,24 @@ pub fn read_part([at, sides]: [u64; 2]) -> Option<Part> {
         height: sides as u32,
     };
     (write_part(part)? == [at, sides]).then_some(part)
+}
+
+/// Bytes in front of the letters in a piece about [`TEXT`].
+pub const HEAD: usize = 8;
+
+/// What stands in front of letters: their page, and whether more of them follow.
+#[must_use]
+pub fn write_head(page: usize, more: bool) -> [u8; HEAD] {
+    ((page as u64) << 1 | u64::from(more)).to_le_bytes()
+}
+
+/// The page, whether more letters follow, and the letters. Nothing when there can be no such page.
+#[must_use]
+pub fn read_head(bytes: &[u8]) -> Option<(usize, bool, &[u8])> {
+    let (head, letters) = bytes.split_first_chunk::<HEAD>()?;
+    let number = u64::from_le_bytes(*head);
+    let page = usize::try_from(number >> 1).ok().filter(|&page| page < PAGES)?;
+    Some((page, number & 1 == 1, letters))
 }
 
 /// Bytes that a size takes in a piece about [`SIZES`].

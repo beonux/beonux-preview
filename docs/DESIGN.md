@@ -57,6 +57,10 @@ The window starts one reader for each file. It uses the [lock and the hand-over]
 
 A part of a page is a picture in the shared memory, with the number of its page in the place of the time. A scroll or another size begins a new turn, so parts that are not wanted any more are neither drawn nor shown. A page that cannot be read is white paper, so every wish gets an answer.
 
+The reader hands over the letters of a page with the place of each. Search, marking and copying are arithmetic on them (`core/src/text.rs`), outside of the locked process, so the reader never learns what a person looks for. A page brings at most 500,000 letters.
+
+A password goes to the reader through a pipe, never as a word on the command line, where other programs could read it. A file that is locked ends its reader, and the window starts a new one with the password.
+
 A PDF can hold programs, links, forms and other files. The reader draws the page and nothing else. A link opens only when a person presses it, through the desktop, after the window has shown where it leads.
 
 ### The window
@@ -98,7 +102,7 @@ Each step ends with tests of every line, benchmarks and the proofs that belong t
 
 1. Where pages lie and what is seen. Done.
 2. The words between window and reader, over the hand-over of beonux-common. Done.
-3. The reader for PDF: done, without passwords, search and text. Then for pictures.
+3. The reader for PDF: done, with passwords and letters. Then for pictures.
 4. The window with its bar, in light and dark, in English and French.
 5. Search, copying text, print, links.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

@@ -2,9 +2,12 @@
 //! Draws a part of a page into memory of this process.
 
 use beonux_preview_core::ask::Look;
+use beonux_preview_core::text::{Area, Letter, MOST};
 use beonux_preview_core::view::{Part, Size};
 use cairo::{Context, Format, ImageSurface};
 use poppler::Page;
+
+use crate::places::places;
 
 /// A point is 1/72 inch.
 const POINTS: f64 = 72.0;
@@ -12,8 +15,25 @@ const POINTS: f64 = 72.0;
 /// How large a page is. A number that is none, or below nothing, becomes the least.
 pub fn size(page: &Page) -> Size {
     let (width, height) = page.size();
-    let hundredths = |side: f64| (side * 100.0).round() as u32;
     Size::new(hundredths(width), hundredths(height))
+}
+
+fn hundredths(side: f64) -> u32 {
+    (side * 100.0).round() as u32
+}
+
+/// The letters of a page in the order in which it is read, with their places. There are never
+/// more than Preview takes.
+pub fn letters(page: &Page) -> Vec<Letter> {
+    let text = page.text().unwrap_or_default();
+    text.chars()
+        .zip(places(page))
+        .take(MOST)
+        .map(|(sign, place)| Letter {
+            sign,
+            area: Area::new(place.map(hundredths)),
+        })
+        .collect()
 }
 
 /// Draw a part on white paper: blue, green, red and cover for each point, row by row. Without

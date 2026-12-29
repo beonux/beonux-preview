@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What Beonux Preview decides, without a window: where pages lie, what of them is seen,
-//! and the numbers in which the window asks for it.
+//! what their letters say, and the numbers in which the window asks for it.
+
+#![forbid(unsafe_code)]
 
 pub mod ask;
+pub mod text;
 pub mod view;

@@ -7,3 +7,8 @@ path = ["**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Sebastien Rousseau and Beonux contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["reader/tests/files/**"]
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau and Beonux contributors"
+SPDX-License-Identifier = "CC0-1.0"

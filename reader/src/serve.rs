@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The conversation with the window.
 
-use std::io::{Error, Result};
+use std::fs::File;
+use std::io::{Error, Read, Result};
 use std::os::fd::{AsRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -11,8 +12,10 @@ use beonux_common::handover::words::{Bytes, Order, Picture, Piece, Points};
 use beonux_common::handover::{Orders, Reader, received};
 use beonux_common::lock::{Rules, lock};
 use beonux_preview_core::ask::{
-    COUNT, DRAW, EACH, LOOK, Look, PAGES, SIZES, TROUBLE, Trouble, WHERE, read_part, write_sizes,
+    COUNT, DRAW, EACH, HEAD, LETTERS, LOOK, Look, PAGES, PASSWORD, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_part,
+    write_head, write_sizes,
 };
+use beonux_preview_core::text;
 use beonux_preview_core::view::{Part, Size};
 use poppler::Document;
 
@@ -24,11 +27,17 @@ const SYSTEM: &[&str] = &["/usr/lib", "/usr/share", "/etc/fonts", "/var/cache/fo
 /// The colours of a screen (sRGB), with the full range.
 const COLOURS: [u8; 4] = [1, 13, 2, 1];
 
-/// A part to draw, in the turn it belongs to.
+/// What to do, in the turn it belongs to.
 struct Wish {
     turn: u32,
-    look: Look,
-    part: Part,
+    what: What,
+}
+
+enum What {
+    /// Draw a part.
+    Draw(Look, Part),
+    /// Hand over the letters of a page.
+    Letters(usize),
 }
 
 /// Lock this process in, open the file and draw until the window is gone.
@@ -44,15 +53,25 @@ pub fn run() -> Result<()> {
         devices: &[],
     })?;
     let mut files = files.into_iter();
-    let file = files.next().ok_or_else(|| Error::other("no file came"))?;
+    let mut next = || {
+        files
+            .next()
+            .ok_or_else(|| Error::other("a file and a password are needed"))
+    };
+    let (file, password) = (next()?, password(next()?)?);
     let ends: Vec<OwnedFd> = files.collect();
     let ends = ends.try_into().map_err(|_| Error::other("three ends are needed"))?;
     let count = u8::try_from(count).map_err(Error::other)?;
     let (reader, orders) = Reader::new(ends, count, size)?;
     let (tell, wishes) = channel();
     thread::spawn(move || listen(orders, &tell));
-    match open(file) {
-        Ok(document) => show(&document, &reader, size, &wishes),
+    match open(&file, password.as_deref()) {
+        Ok(document) => Shown {
+            document: &document,
+            reader: &reader,
+            size,
+        }
+        .all(&wishes),
         Err(trouble) => {
             reader.note(0, TROUBLE, trouble.number())?;
             // The window ends this process, when it has heard why.
@@ -72,6 +91,13 @@ fn numbers() -> Result<[usize; 2]> {
     Ok([next()?, next()?])
 }
 
+/// What the window wrote into the pipe for the password. Nothing when it closed it at once.
+fn password(pipe: OwnedFd) -> Result<Option<String>> {
+    let mut bytes = Vec::new();
+    File::from(pipe).take(PASSWORD as u64).read_to_end(&mut bytes)?;
+    Ok(String::from_utf8(bytes).ok().filter(|words| !words.is_empty()))
+}
+
 /// Put the notes of the window together. It ends when the window is gone.
 fn listen(mut orders: Orders, tell: &Sender<Wish>) {
     let (mut turn, mut look, mut at) = (0, None, 0);
@@ -81,10 +107,12 @@ fn listen(mut orders: Orders, tell: &Sender<Wish>) {
             Order::Note { about: LOOK, value } => look = Look::from_number(value),
             Order::Note { about: WHERE, value } => at = value,
             Order::Note { about: DRAW, value } => {
-                if let (Some(look), Some(part)) = (look, read_part([at, value])) {
-                    // It fails only when the drawing has ended, and then so does this process.
-                    let _ = tell.send(Wish { turn, look, part });
-                }
+                let part = look.zip(read_part([at, value]));
+                part.into_iter()
+                    .for_each(|(look, part)| wish(tell, turn, What::Draw(look, part)));
+            }
+            Order::Note { about: LETTERS, value } if value < PAGES as u64 => {
+                wish(tell, turn, What::Letters(value as usize));
             }
             // A place that is free again, or a note that this reader does not know.
             _ => {}
@@ -92,8 +120,30 @@ fn listen(mut orders: Orders, tell: &Sender<Wish>) {
     }
 }
 
-fn open(file: OwnedFd) -> std::result::Result<Document, Trouble> {
-    let document = Document::from_fd(file.into_raw_fd(), None).map_err(|error| {
+fn wish(tell: &Sender<Wish>, turn: u32, what: What) {
+    // It fails only when the work has ended, and then so does this process.
+    let _ = tell.send(Wish { turn, what });
+}
+
+/// Open the file, with a password or without.
+///
+/// A file may have been locked with the bytes of UTF-8 or with those of Latin-1. poppler tries
+/// both, but after its second try the document has no pages (seen with 26.07). It turns the
+/// password into Latin-1 for the first try, so words whose Latin-1 is the UTF-8 of the password
+/// make that one the first.
+fn open(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Document, Trouble> {
+    let words = password.unwrap_or_default();
+    let bytes: String = words.bytes().map(char::from).collect();
+    open_once(file, &bytes).or_else(|trouble| match trouble {
+        Trouble::Locked if bytes != words => open_once(file, words),
+        _ => Err(trouble),
+    })
+}
+
+fn open_once(file: &OwnedFd, password: &str) -> std::result::Result<Document, Trouble> {
+    let again = file.try_clone().map_err(|_| Trouble::Broken)?;
+    let password = Some(password).filter(|words| !words.is_empty());
+    let document = Document::from_fd(again.into_raw_fd(), password).map_err(|error| {
         if error.matches(poppler::Error::Encrypted) {
             Trouble::Locked
         } else {
@@ -107,44 +157,89 @@ fn open(file: OwnedFd) -> std::result::Result<Document, Trouble> {
     }
 }
 
-/// Say how large the pages are, then draw what is asked for.
-fn show(document: &Document, reader: &Reader, size: usize, wishes: &Receiver<Wish>) -> Result<()> {
-    let count = document.n_pages();
-    reader.note(0, COUNT, count as u64)?;
-    // A page that cannot be read gets a size all the same, and stays white.
-    let sizes: Vec<Size> = (0..count)
-        .map(|number| document.page(number).map_or(Size::new(0, 0), |page| page::size(&page)))
-        .collect();
-    for some in sizes.chunks((size / EACH).max(1)) {
-        let bytes = write_sizes(some);
-        // The window begins no turn before it has every size, so there always is room.
-        let Some(mut room) = reader.room(0, 0)? else { break };
-        room.write(0, &bytes)?;
-        let length = bytes.len() as u32;
-        room.send(Piece::Bytes(Bytes { about: SIZES, length }), 0)?;
-    }
-    for wish in wishes {
-        draw(document, reader, &wish)?;
-    }
-    Ok(())
+/// An open document and the window that looks at it.
+struct Shown<'a> {
+    document: &'a Document,
+    reader: &'a Reader,
+    /// Bytes in each place of the shared memory.
+    size: usize,
 }
 
-/// Draw one part, if it is still wanted.
-fn draw(document: &Document, reader: &Reader, wish: &Wish) -> Result<()> {
-    // The place is taken first, so that nothing is drawn which nobody waits for.
-    let Some(mut room) = reader.room(wish.turn, 0)? else {
-        return Ok(());
-    };
-    // A wish always gets its answer: a page that cannot be read is white paper.
-    let page = document.page(wish.part.page as i32);
-    let mut surface = page::draw(page.as_ref(), wish.look, wish.part).map_err(Error::other)?;
-    let picture = Picture {
-        points: Points::Bgra,
-        width: wish.part.width,
-        height: wish.part.height,
-        row: surface.stride() as u32,
-        colours: COLOURS,
-    };
-    room.write(0, &surface.data().map_err(Error::other)?)?;
-    room.send(Piece::Picture(picture), wish.part.page as u64)
+impl Shown<'_> {
+    /// Say how large the pages are, then do what is asked for.
+    fn all(&self, wishes: &Receiver<Wish>) -> Result<()> {
+        self.sizes()?;
+        for wish in wishes {
+            match wish.what {
+                What::Draw(look, part) => self.draw(wish.turn, look, part)?,
+                What::Letters(page) => self.letters(wish.turn, page)?,
+            }
+        }
+        Ok(())
+    }
+
+    fn sizes(&self) -> Result<()> {
+        let count = self.document.n_pages();
+        self.reader.note(0, COUNT, count as u64)?;
+        // A page that cannot be read gets a size all the same, and stays white.
+        let sizes: Vec<Size> = (0..count)
+            .map(|number| {
+                self.document
+                    .page(number)
+                    .map_or(Size::new(0, 0), |page| page::size(&page))
+            })
+            .collect();
+        for some in sizes.chunks((self.size / EACH).max(1)) {
+            // The window begins no turn before it has every size, so they are always wanted.
+            self.bytes(0, SIZES, &write_sizes(some))?;
+        }
+        Ok(())
+    }
+
+    /// Send bytes. False when the window has begun another turn.
+    fn bytes(&self, turn: u32, about: u8, bytes: &[u8]) -> Result<bool> {
+        let Some(mut room) = self.reader.room(turn, 0)? else {
+            return Ok(false);
+        };
+        room.write(0, bytes)?;
+        let length = bytes.len() as u32;
+        room.send(Piece::Bytes(Bytes { about, length }), 0)?;
+        Ok(true)
+    }
+
+    /// The letters of a page, in as many pieces as they need. A page without letters has one too.
+    fn letters(&self, turn: u32, page: usize) -> Result<()> {
+        let letters = self.document.page(page as i32).map(|page| page::letters(&page));
+        let letters = letters.unwrap_or_default();
+        let each = (self.size.saturating_sub(HEAD) / text::EACH).max(1);
+        let last = letters.len().div_ceil(each).max(1) - 1;
+        for number in 0..=last {
+            let some = &letters[number * each..letters.len().min((number + 1) * each)];
+            let bytes = [&write_head(page, number < last)[..], &text::write(some)].concat();
+            if !self.bytes(turn, TEXT, &bytes)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Draw one part, if it is still wanted.
+    fn draw(&self, turn: u32, look: Look, part: Part) -> Result<()> {
+        // The place is taken first, so that nothing is drawn which nobody waits for.
+        let Some(mut room) = self.reader.room(turn, 0)? else {
+            return Ok(());
+        };
+        // A wish always gets its answer: a page that cannot be read is white paper.
+        let page = self.document.page(part.page as i32);
+        let mut surface = page::draw(page.as_ref(), look, part).map_err(Error::other)?;
+        let picture = Picture {
+            points: Points::Bgra,
+            width: part.width,
+            height: part.height,
+            row: surface.stride() as u32,
+            colours: COLOURS,
+        };
+        room.write(0, &surface.data().map_err(Error::other)?)?;
+        room.send(Piece::Picture(picture), part.page as u64)
+    }
 }

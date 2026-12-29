@@ -97,3 +97,14 @@ fn every_trouble_has_its_number() {
     }
     assert_eq!(Trouble::from_number(u64::MAX), Trouble::Broken);
 }
+
+#[test]
+fn letters_say_their_page_and_whether_more_follow() {
+    for (page, more) in [(0, false), (0, true), (PAGES - 1, true)] {
+        let bytes = [&write_head(page, more)[..], b"abc"].concat();
+        assert_eq!(read_head(&bytes), Some((page, more, &b"abc"[..])));
+    }
+    assert_eq!(read_head(&write_head(PAGES, false)), None);
+    assert_eq!(read_head(&[0xff; HEAD]), None);
+    assert_eq!(read_head(&[0; HEAD - 1]), None);
+}

@@ -62,7 +62,7 @@ impl Size {
 }
 
 /// Points on the screen for one side of a page. There is always at least one.
-fn points(side: u32, dots: u32) -> u32 {
+pub(crate) fn points(side: u32, dots: u32) -> u32 {
     // At most 1,440,000 * 2,400 / 7,200 = 480,000.
     (u64::from(side) * u64::from(dots)).div_ceil(INCH) as u32
 }

@@ -19,19 +19,24 @@ mod linux {
     use beonux_common::handover::words::Piece;
     use beonux_common::handover::{Event, Handover, Held, Window, hand};
     use beonux_preview_core::ask::{
-        COUNT, DRAW, EACH, LOOK, Look, PARTS, SIZES, TROUBLE, Trouble, WHERE, read_sizes, write_part,
+        COUNT, DRAW, EACH, LETTERS, LOOK, Look, PARTS, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_head, read_sizes,
+        write_part,
     };
+    use beonux_preview_core::text::{self, Text};
     use beonux_preview_core::view::{Part, Size};
 
     const PLACES: u8 = 3;
     const PLACE: usize = 400 * 400 * 4;
 
     pub fn main() {
-        let tries: [(&str, fn()); 12] = [
+        let tries: [(&str, fn()); 15] = [
             ("the sizes of all pages come first", sizes),
             ("a part has the colours of the page", colours),
             ("a turned page has its corner elsewhere", turned),
             ("words are drawn with a font of the system", words),
+            ("letters come with their places", letters),
+            ("letters of a turned page lie on their ink", turned_letters),
+            ("many letters come in several pieces", many_letters),
             ("old wishes are not drawn", old_wishes),
             ("many sizes come in several pieces", many_pages),
             ("a file that is no PDF is told", broken),
@@ -100,6 +105,10 @@ mod linux {
     }
 
     fn open(bytes: &[u8]) -> Opened {
+        open_with(bytes, "")
+    }
+
+    fn open_with(bytes: &[u8], password: &str) -> Opened {
         let place = std::env::temp_dir().join(format!(
             "beonux-preview-{:?}-{}",
             std::thread::current().id(),
@@ -116,11 +125,14 @@ mod linux {
         file.write_all(bytes).unwrap();
         file.rewind().unwrap();
         let Handover { window, files } = Handover::new(PLACES, PLACE).unwrap();
+        let (read, mut write) = std::io::pipe().unwrap();
+        write.write_all(password.as_bytes()).unwrap();
+        drop(write);
         let mut command = Command::new(env!("CARGO_BIN_EXE_beonux-preview-reader"));
         command
             .args([PLACES.to_string(), PLACE.to_string()])
             .stderr(Stdio::null());
-        let all: Vec<OwnedFd> = [file.into()].into_iter().chain(files).collect();
+        let all: Vec<OwnedFd> = [file.into(), read.into()].into_iter().chain(files).collect();
         hand(&mut command, all);
         let child = command.spawn().unwrap();
         Opened { window, child }
@@ -157,6 +169,24 @@ mod linux {
                 let [at, sides] = write_part(part).unwrap();
                 remote.note(WHERE, at).unwrap();
                 remote.note(DRAW, sides).unwrap();
+            }
+        }
+
+        /// All letters of a page, however many pieces they come in.
+        fn text(&mut self, page: usize) -> Text {
+            self.window.remote().note(LETTERS, page as u64).unwrap();
+            let mut text = Text::default();
+            loop {
+                let Event::Piece(held, 0) = self.window.hear().unwrap() else {
+                    panic!("no letters")
+                };
+                assert!(matches!(held.piece(), Piece::Bytes(bytes) if bytes.about == TEXT));
+                let bytes = content(&held);
+                let (of, more, letters) = read_head(&bytes).unwrap();
+                assert!(of == page && text.read(letters));
+                if !more {
+                    return text;
+                }
             }
         }
 
@@ -311,15 +341,109 @@ mod linux {
         assert_eq!(open(many.as_bytes()).sizes(), Err(Trouble::Large));
     }
 
-    /// Encrypted with 40 bits, by a password that no reader knows.
+    /// Made with Ghostscript: 128 bits, one line of text, and the password "sésame", once as
+    /// UTF-8 and once as Latin-1.
+    const LOCKED: [&[u8]; 2] = [
+        include_bytes!("files/locked.pdf"),
+        include_bytes!("files/locked-latin1.pdf"),
+    ];
+
     fn locked() {
-        let words = "00".repeat(32);
-        let lock = format!("/Encrypt<</Filter/Standard/V 1/R 2/O<{words}>/U<{words}>/P -4>>/ID[<00><00>]/Root");
-        let one = String::from_utf8(pdf(&[(9, 9)])).unwrap();
-        assert_eq!(
-            open(one.replace("/Root", &lock).as_bytes()).sizes(),
-            Err(Trouble::Locked)
+        for file in LOCKED {
+            assert_eq!(open(file).sizes(), Err(Trouble::Locked));
+            for wrong in ["sesame", "sésamé", &"x".repeat(5_000)] {
+                assert_eq!(open_with(file, wrong).sizes(), Err(Trouble::Locked), "{wrong}");
+            }
+            let mut opened = open_with(file, "sésame");
+            assert_eq!(opened.sizes().unwrap(), [Size::new(20_000, 10_000)]);
+            opened.ask(PLAIN, &[]);
+            assert_eq!(opened.text(0).copy(0..99), "Locked page");
+        }
+    }
+
+    /// Search and copying build on the place of each letter.
+    fn letters() {
+        let file = drawn(&[(400, 100); 2], |_, _| {
+            "BT /F 20 Tf 20 70 Td (Beonux) Tj 0 -40 Td (Preview) Tj ET".to_owned()
+        });
+        let mut opened = open(&file);
+        opened.sizes().unwrap();
+        opened.ask(PLAIN, &[]);
+        let text = opened.text(1);
+        assert_eq!(text.copy(0..99), "Beonux\nPreview");
+        // The first line stands 70 from the lower end, 30 from the top.
+        let marks = text.marks(text.find("beonux preview").remove(0));
+        let [first, second] = marks[..] else {
+            panic!("{marks:?}")
+        };
+        for (mark, line) in [(first, 3_000), (second, 7_000)] {
+            assert_eq!(mark.left, 2_000);
+            assert!((mark.top..=mark.bottom).contains(&(line - 500)), "{mark:?}");
+            assert!((1_000..3_000).contains(&(mark.bottom - mark.top)), "{mark:?}");
+            assert!((7_000..11_000).contains(&mark.right), "{mark:?}");
+        }
+        // A page that is only drawn has none.
+        let mut drawing = open(&pdf(&[(100, 100)]));
+        drawing.sizes().unwrap();
+        drawing.ask(PLAIN, &[]);
+        assert_eq!(drawing.text(0).count(), 0);
+    }
+
+    /// The marks lie over the ink also when the file itself turns the page.
+    fn turned_letters() {
+        let file = drawn(&[(400, 100)], |_, _| "BT /F 40 Tf 20 30 Td (IIIIII) Tj ET".to_owned());
+        let file = String::from_utf8(file)
+            .unwrap()
+            .replace("/MediaBox", "/Rotate 90/MediaBox");
+        let mut opened = open(file.as_bytes());
+        let size = opened.sizes().unwrap()[0];
+        assert_eq!(size, Size::new(10_000, 40_000));
+        opened.ask(PLAIN, &[]);
+        let marks: Vec<_> = opened.text(0).marks(0..6);
+        opened.ask(PLAIN, &[part(0, 0, 0, 100, 400)]);
+        let (_, held) = opened.picture();
+        let bytes = content(&held);
+        let (mut ink, mut under) = (0, 0);
+        for (number, _) in bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, point)| point[0] < 64)
+        {
+            let (across, down) = ((number % 100) as u32 * 100, (number / 100) as u32 * 100);
+            ink += 1;
+            under +=
+                usize::from(marks.iter().any(|mark| {
+                    (mark.left..=mark.right).contains(&across) && (mark.top..=mark.bottom).contains(&down)
+                }));
+        }
+        assert!(ink > 100 && under == ink, "{under} of {ink}: {marks:?}");
+    }
+
+    /// A page with more letters than one place holds, and one that is not there.
+    fn many_letters() {
+        let file = drawn(&[(5_000, 5_000)], |_, _| {
+            let line = "0 -9 Td (The quick brown fox jumps over the lazy dog and runs away again) Tj ";
+            format!("BT /F 8 Tf 20 4900 Td {} ET", line.repeat(540))
+        });
+        let mut opened = open(&file);
+        opened.sizes().unwrap();
+        opened.ask(PLAIN, &[]);
+        let text = opened.text(0);
+        assert!(
+            text.count() > PLACE / text::EACH,
+            "{} letters are too few",
+            text.count()
         );
+        assert_eq!(text.find("runs away").len(), 540);
+        // A page that is not there has no letters, and pages may be asked for in any order.
+        assert_eq!(opened.text(7).count(), 0);
+        assert!(opened.text(0).count() > 0);
+        // Someone scrolls away: the rest of the old answer does not come.
+        opened.window.remote().note(LETTERS, 0).unwrap();
+        opened.ask(PLAIN, &[]);
+        assert_eq!(opened.text(7).count(), 0);
     }
 
     fn alone() {

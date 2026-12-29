@@ -7,6 +7,8 @@
 #[cfg(target_os = "linux")]
 mod page;
 #[cfg(target_os = "linux")]
+mod places;
+#[cfg(target_os = "linux")]
 mod serve;
 
 #[cfg(target_os = "linux")]
