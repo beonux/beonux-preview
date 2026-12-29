@@ -164,11 +164,11 @@ impl Window {
     }
 
     fn read(&self, password: &str) {
-        if let Some((file, _)) = &*self.file.borrow() {
+        self.file.borrow().iter().for_each(|(file, _)| {
             self.start.wait();
             self.stack.set_visible_child_name("start");
             self.sheet.open(file, password);
-        }
+        });
     }
 
     fn unlock(&self, password: &str) {
@@ -189,12 +189,12 @@ impl Window {
     }
 
     fn update(&self) {
-        if let Some(state) = self.sheet.state() {
+        self.sheet.state().iter().for_each(|&state| {
             self.bar.update(state);
             let (page, count, percent) = state;
             let said = say(&format!("Page {} of {count}, {percent} %", page + 1));
             self.sheet.update_property(&[gtk::accessible::Property::Label(&said)]);
-        }
+        });
     }
 
     fn explain(&self, trouble: Trouble) {

@@ -73,9 +73,11 @@ impl WidgetImpl for Sheet {
     }
 
     fn snapshot(&self, snapshot: &gtk::Snapshot) {
-        if let Some(sight) = &*self.sight.borrow() {
-            drawing::draw(snapshot, sight, &self.shown.borrow(), self.obj().scale());
-        }
+        let (shown, scale) = (self.shown.borrow(), self.obj().scale());
+        let sight = self.sight.borrow();
+        sight
+            .iter()
+            .for_each(|sight| drawing::draw(snapshot, sight, &shown, scale));
     }
 }
 
@@ -103,9 +105,7 @@ impl Sheet {
         let Some(bar) = bar else { return };
         let sheet = self.obj().downgrade();
         bar.connect_value_changed(move |_| {
-            if let Some(sheet) = sheet.upgrade() {
-                sheet.imp().scrolled();
-            }
+            sheet.upgrade().iter().for_each(|sheet| sheet.imp().scrolled());
         });
     }
 

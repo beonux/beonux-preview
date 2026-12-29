@@ -105,9 +105,7 @@ impl Sheet {
     }
 
     fn tell(&self, news: News) {
-        if let Some(tell) = &*self.imp().tell.borrow() {
-            tell(news);
-        }
+        self.imp().tell.borrow().iter().for_each(|tell| tell(news));
     }
 
     /// What the reader says. Nothing means that it has stopped, and it stops only when it breaks.
@@ -194,11 +192,12 @@ impl Sheet {
         if *own.asked.borrow() == wish {
             return;
         }
-        if let (Some((look, parts)), Some(book)) = (&wish, &*own.book.borrow()) {
+        let book = own.book.borrow();
+        wish.iter().zip(book.iter()).for_each(|((look, parts), book)| {
             // When it cannot be sent, the reader has stopped, and `hear` tells it.
             let _ = book.ask(*look, parts);
             own.waiting.set(parts.len());
-        }
+        });
         own.asked.replace(wish);
     }
 
