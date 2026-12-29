@@ -127,11 +127,16 @@ fn read(heif: Heif, bytes: &[u8]) -> Result<Held, Trouble> {
             heif.call(c"heif_context_get_security_limits").ok();
         let read: Read = heif.call(c"heif_context_read_from_memory_without_copy")?;
         let context = held(&start(null()), make(), heif.call(c"heif_context_free")?)?;
-        if let Some(limits) = limits.and_then(|limits| limits(context.thing).as_mut()) {
-            limits.points = POINTS;
-        }
+        lower(limits.and_then(|limits| limits(context.thing).as_mut()));
         let answer = read(context.thing, bytes.as_ptr().cast(), bytes.len(), null());
         (answer.code == 0).then_some(context).ok_or(Trouble::Broken)
+    }
+}
+
+/// Let the library make room for no more points than we do, where it can be told.
+fn lower(limits: Option<&mut Limits>) {
+    if let Some(limits) = limits {
+        limits.points = POINTS;
     }
 }
 
@@ -225,4 +230,21 @@ fn paint(from: &[u8], row: usize, [width, height]: [c_int; 2]) -> Result<ImageSu
         }
     }
     Ok(surface)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Limits, POINTS, lower};
+
+    #[test]
+    fn a_library_that_can_be_told_makes_room_for_no_more_than_we_do() {
+        let mut limits = Limits {
+            version: 1,
+            points: u64::MAX,
+        };
+        lower(None);
+        assert_eq!(limits.points, u64::MAX);
+        lower(Some(&mut limits));
+        assert_eq!((limits.version, limits.points), (1, POINTS));
+    }
 }
