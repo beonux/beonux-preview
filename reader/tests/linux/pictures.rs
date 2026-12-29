@@ -113,7 +113,7 @@ pub fn refused() {
     assert_eq!(open(&JPEG[..3]).sizes(), Err(Trouble::Broken));
     // The sides stand behind the word `ispe` and four more bytes.
     let sides = AVIF.windows(4).position(|name| name == b"ispe").unwrap() + 8;
-    for (side, trouble) in [(65_536_u32, Trouble::Large), (0, Trouble::Broken)] {
+    for (side, trouble) in [(20_000_u32, Trouble::Large), (0, Trouble::Broken)] {
         let mut changed = AVIF.to_vec();
         changed[sides..sides + 4].copy_from_slice(&side.to_be_bytes());
         changed[sides + 4..sides + 8].copy_from_slice(&side.to_be_bytes());
