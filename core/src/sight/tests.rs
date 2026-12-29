@@ -127,7 +127,7 @@ fn a_point_of_the_window_is_found_on_its_page_and_back() {
             let area = Area::new([left, top, left + 900, top + 900]);
             sight.reveal(page, area);
             let [x, y] = sight.corner();
-            let [a, b, c, d] = sight.lies(page, area).unwrap().map(u64::cast_signed);
+            let [a, b, c, d] = sight.lies(page, area).unwrap().map(|side| i64::try_from(side).unwrap());
             let middle = [(a + c) / 2 + x, (b + d) / 2 + y].map(|side| u32::try_from(side).unwrap());
             let (found, [across, down]) = sight.under(middle).unwrap();
             assert_eq!(found, page, "{turns} turns");

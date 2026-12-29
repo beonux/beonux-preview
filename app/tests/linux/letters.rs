@@ -172,5 +172,14 @@ pub fn clicks_and_keys(app: &gtk::Application) {
     act(&seen, "turn");
     seen.wait_for("2 of 2");
     assert_eq!(sheet.chosen().unwrap(), "Beonux Preview");
+    // A pointer that goes on over another page changes nothing, and a new click there does.
+    sheet.move_on(false, at(&seen, 0.9));
+    assert_eq!(sheet.chosen().unwrap(), "Beonux Preview");
+    until("two clicks choose there, once its letters are read", || {
+        sheet.release(false, 2, at(&seen, 0.9));
+        sheet.chosen().as_deref() == Some("next")
+    });
+    sheet.move_on(false, at(&seen, 0.1));
+    assert_ne!(sheet.chosen().unwrap(), "Beonux Preview");
     seen.close(app);
 }
