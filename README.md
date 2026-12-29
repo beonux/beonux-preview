@@ -4,7 +4,7 @@
 
 Look at pictures and PDF files, in Beonux and on other Linux desktops.
 
-**In preparation.** There is no window yet, only [the design](docs/DESIGN.md), the part that decides where pages lie and what of them is seen, and the locked process that draws PDF pages.
+**In preparation.** There is no window yet, only [the design](docs/DESIGN.md), the part that decides where pages lie and what of them is seen, and the locked process that draws PDF pages and pictures.
 
 It will open PNG, JPEG and TIFF pictures and PDF files, one below the other, and show what a file says about itself.
 
@@ -12,7 +12,7 @@ It will not change files, fill in forms or run what is inside a PDF.
 
 ## Checks
 
-`make check` runs the lint and the tests. It needs Linux and `libpoppler-glib-dev`. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make coverage` names each line that no test reaches, and `make bench` fails when a limit is passed. On an Apple computer, 29 December 2026, laying out 10,000 pages took 22 microseconds, and finding what is seen after a scroll took 56 ns.
+`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev` and `libgtk-4-dev`. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make coverage` names each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture and to what window and reader say to each other. On an Apple computer, 29 December 2026, laying out 10,000 pages took 22 microseconds, and finding what is seen after a scroll took 56 ns.
 
 `make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
 

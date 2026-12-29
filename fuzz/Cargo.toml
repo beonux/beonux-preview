@@ -1,0 +1,31 @@
+[package]
+name = "beonux-preview-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.beonux-preview-core]
+path = "../core"
+
+[[bin]]
+name = "numbers"
+path = "fuzz_targets/numbers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "photo"
+path = "fuzz_targets/photo.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

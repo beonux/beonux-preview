@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Reads a PDF file, locked in, and draws the parts that the window asks for.
+//! Reads a PDF file or a picture, locked in, and draws the parts that the window asks for.
 //!
 //! The window starts one for each file: `beonux-preview-reader COUNT SIZE`, with the open
 //! file and the three ends of a hand-over. It ends when the window does.
 
 #[cfg(target_os = "linux")]
 mod page;
+#[cfg(target_os = "linux")]
+mod picture;
 #[cfg(target_os = "linux")]
 mod places;
 #[cfg(target_os = "linux")]

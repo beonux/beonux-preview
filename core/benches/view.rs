@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What it costs to lay out a book of 10,000 pages, to scroll in it and to find words on a page.
+//! What it costs to lay out a book of 10,000 pages, to scroll in it, to find words on a page and
+//! to read the head of a photo.
 #![allow(missing_docs)]
 
 use std::hint::black_box;
 use std::time::Instant;
 
+use beonux_preview_core::photo;
 use beonux_preview_core::text::{Area, Letter, Text, write};
 use beonux_preview_core::view::{Column, Frame, Size};
 
@@ -37,6 +39,14 @@ fn main() {
     let bytes = write(&letters);
     let mut text = Text::default();
     assert!(text.read(&bytes));
+    // A photo with a small picture of itself and a profile of colours in front, as cameras write.
+    let mut photo = vec![255, 216];
+    for mark in [225, 226, 219, 196] {
+        photo.extend([255, mark, 200, 0]);
+        photo.extend(vec![7; 200 * 256 - 2]);
+    }
+    photo.extend([255, 192, 0, 8, 8, 15, 160, 11, 184, 3]);
+    assert!(photo::read(&photo).is_some_and(|head| head.width == 3_000));
     // The limits leave room for the slow and shared computers of the CI.
     for (name, cost, limit) in [
         (
@@ -59,6 +69,13 @@ fn main() {
                 black_box(text.find(black_box("LAZY dog")));
             }),
             5_000_000,
+        ),
+        (
+            "read the head of a photo",
+            time(100_000, &|_| {
+                black_box(photo::read(black_box(&photo)));
+            }),
+            10_000,
         ),
     ] {
         println!("{name:<40} {cost:>8} ns   limit {limit}");

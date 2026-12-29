@@ -25,11 +25,14 @@ mod linux {
     use beonux_preview_core::text::{self, Text};
     use beonux_preview_core::view::{Part, Size};
 
+    mod damaged;
+    mod pictures;
+
     const PLACES: u8 = 3;
     const PLACE: usize = 400 * 400 * 4;
 
     pub fn main() {
-        let tries: [(&str, fn()); 15] = [
+        let tries: [(&str, fn()); 20] = [
             ("the sizes of all pages come first", sizes),
             ("a part has the colours of the page", colours),
             ("a turned page has its corner elsewhere", turned),
@@ -43,8 +46,13 @@ mod linux {
             ("a PDF without pages is told", empty),
             ("a PDF with too many pages is told", large),
             ("a PDF with a password is told", locked),
+            ("a PNG, a JPEG and a TIFF have their colours", pictures::every_kind),
+            ("an enlarged picture is sharp to its edge", pictures::enlarged),
+            ("a photo stands upright however the camera was held", pictures::upright),
+            ("a clear picture lies on white paper", pictures::on_paper),
+            ("a picture that is too large or damaged is told", pictures::refused),
             ("a reader that is not started by the window says why", alone),
-            ("a cut or changed PDF never hangs the window", damaged),
+            ("a cut or changed file never hangs the window", damaged::never_hangs),
         ];
         for (name, attempt) in tries {
             attempt();
@@ -459,37 +467,5 @@ mod linux {
             said(&["3", "4096"]),
             "beonux-preview-reader: five open files are needed\n"
         );
-    }
-
-    /// Cut a good PDF at many places, and change a byte at many. Whatever poppler makes of it,
-    /// each page that is promised can be asked for, and an answer or an end comes.
-    fn damaged() {
-        let good = pdf(&[(200, 300), (300, 200)]);
-        let mut files: Vec<Vec<u8>> = (0..good.len()).step_by(29).map(|at| good[..at].to_vec()).collect();
-        files.extend((0..good.len()).step_by(7).map(|at| {
-            let mut changed = good.clone();
-            changed[at] ^= 0x15;
-            changed
-        }));
-        let (tell, told) = std::sync::mpsc::channel();
-        for some in files.chunks(files.len().div_ceil(4)) {
-            let (some, tell) = (some.to_vec(), tell.clone());
-            std::thread::spawn(move || some.iter().for_each(|file| tell.send(shows(file)).unwrap()));
-        }
-        let mut shown = 0;
-        for _ in 0..files.len() {
-            let shows = told.recv_timeout(std::time::Duration::from_secs(20));
-            shown += usize::from(shows.expect("a file got no answer"));
-        }
-        assert!(shown > 10, "poppler repairs some of them");
-    }
-
-    fn shows(file: &[u8]) -> bool {
-        let mut opened = open(file);
-        let Ok(sizes) = opened.sizes() else {
-            return false;
-        };
-        opened.ask(PLAIN, &[part(sizes.len() - 1, 0, 0, 50, 50)]);
-        opened.window.hear().is_ok()
     }
 }

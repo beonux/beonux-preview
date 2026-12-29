@@ -6,4 +6,5 @@
 - Where pages lie, how large they are and what the window shows of them, with tests, a benchmark and proofs.
 - The locked process that draws the pages of a PDF, turned and at any size.
 - PDF files with a password, also one with accents.
+- Pictures: PNG, JPEG and TIFF, upright however the camera was held, up to 100 million points.
 - The letters of a page with their places, and with them search, marking and copying.

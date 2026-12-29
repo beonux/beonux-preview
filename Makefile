@@ -1,9 +1,10 @@
-.PHONY: check test bench coverage lean
+.PHONY: check test bench fuzz coverage lean
 
-# The reader needs Linux and libpoppler-glib-dev. Elsewhere `cargo test` checks the rest.
+# The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
 check:
 	@python3 scripts/check_names.py
 	@cargo fmt --all --check
+	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings
 	@cargo test --locked --workspace
 
@@ -12,6 +13,12 @@ test: check
 # Each benchmark has a limit and fails above it.
 bench:
 	@cargo bench --locked --workspace
+
+# Random bytes for the head of a picture and for what window and reader say. Needs cargo-fuzz and nightly Rust.
+fuzz:
+	@for target in numbers photo; do \
+		cargo +nightly fuzz run $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
+	done
 
 # Needs the llvm-tools of Rust (rustup component add llvm-tools), or LLVM_BIN.
 coverage:

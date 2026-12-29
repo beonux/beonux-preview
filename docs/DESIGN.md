@@ -4,7 +4,7 @@
 
 Beonux Preview shows one file in one window: a picture or a PDF. It opens a file from Files, from another app or from its own button.
 
-This page says what will be built. The arithmetic of the pages and the reader for PDF exist. The rest does not.
+This page says what will be built. The arithmetic of the pages and the reader exist. The window does not.
 
 ## What must hold
 
@@ -59,6 +59,8 @@ A part of a page is a picture in the shared memory, with the number of its page 
 
 The reader hands over the letters of a page with the place of each. Search, marking and copying are arithmetic on them (`core/src/text.rs`), outside of the locked process, so the reader never learns what a person looks for. A page brings at most 500,000 letters.
 
+A picture is unpacked once, as a whole, with four bytes for each point. `core/src/photo.rs` reads its head first: more than 100 million points are refused before anything makes room for them, and the number of the camera says which way is up.
+
 A password goes to the reader through a pipe, never as a word on the command line, where other programs could read it. A file that is locked ends its reader, and the window starts a new one with the password.
 
 A PDF can hold programs, links, forms and other files. The reader draws the page and nothing else. A link opens only when a person presses it, through the desktop, after the window has shown where it leads.
@@ -90,7 +92,7 @@ Each limit becomes a check. They are aims until the first window is measured.
 
 Approved by name on 29 December 2026 (D139 in beonux-core): the crates `gtk4` and `poppler-rs`, and in the image `poppler-glib`. Shared parts come from [beonux-common](https://github.com/beonux/beonux-common).
 
-GTK reads PNG, JPEG and TIFF by itself. Which other pictures the packages of the image can read, HEIC from phones above all, is being looked at. A kind of picture that needs a new package waits for the owner.
+GTK reads PNG, JPEG and TIFF by itself, inside of the locked process. For any other kind it starts a program, which the lock forbids, so the first bytes of a file decide before GTK sees it. Which other pictures the packages of the image can read, HEIC from phones above all, is being looked at. A kind of picture that needs a new package waits for the owner.
 
 ## Test files
 
@@ -102,7 +104,7 @@ Each step ends with tests of every line, benchmarks and the proofs that belong t
 
 1. Where pages lie and what is seen. Done.
 2. The words between window and reader, over the hand-over of beonux-common. Done.
-3. The reader for PDF: done, with passwords and letters. Then for pictures.
+3. The reader for PDF, with passwords and letters, and for pictures. Done.
 4. The window with its bar, in light and dark, in English and French.
 5. Search, copying text, print, links.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

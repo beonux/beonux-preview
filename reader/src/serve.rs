@@ -4,6 +4,7 @@
 use std::fs::File;
 use std::io::{Error, Read, Result};
 use std::os::fd::{AsRawFd, IntoRawFd, OwnedFd, RawFd};
+use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
@@ -15,11 +16,13 @@ use beonux_preview_core::ask::{
     COUNT, DRAW, EACH, HEAD, LETTERS, LOOK, Look, PAGES, PASSWORD, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_part,
     write_head, write_sizes,
 };
+use beonux_preview_core::photo::is_photo;
 use beonux_preview_core::text;
 use beonux_preview_core::view::{Part, Size};
 use poppler::Document;
 
-use crate::page;
+use crate::page::{self, Leaf};
+use crate::picture::Unpacked;
 
 /// What poppler and its fonts read. The person's own folders are not among them.
 const SYSTEM: &[&str] = &["/usr/lib", "/usr/share", "/etc/fonts", "/var/cache/fontconfig"];
@@ -61,8 +64,8 @@ pub fn run() -> Result<()> {
     let (tell, wishes) = channel();
     thread::spawn(move || listen(orders, &tell));
     match open(&file, password.as_deref()) {
-        Ok(document) => Shown {
-            document: &document,
+        Ok(content) => Shown {
+            content: &content,
             reader: &reader,
             size,
         }
@@ -120,13 +123,49 @@ fn wish(tell: &Sender<Wish>, turn: u32, what: What) {
     let _ = tell.send(Wish { turn, what });
 }
 
-/// Open the file, with a password if it is locked.
+/// What is in the file.
+enum Content {
+    Pdf(Document),
+    Picture(Unpacked),
+}
+
+impl Content {
+    fn count(&self) -> usize {
+        match self {
+            Self::Pdf(document) => document.n_pages() as usize,
+            Self::Picture(_) => 1,
+        }
+    }
+
+    /// A page, if it can be read.
+    fn page(&self, number: usize) -> Option<Leaf<'_>> {
+        match self {
+            Self::Pdf(document) => document.page(number as i32).map(Leaf::Pdf),
+            Self::Picture(picture) => (number == 0).then_some(Leaf::Picture(picture)),
+        }
+    }
+}
+
+/// Open the file. Its first bytes say what it is, never its name.
+fn open(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Content, Trouble> {
+    let mut start = [0; 8];
+    let again = File::from(file.try_clone().map_err(|_| Trouble::Broken)?);
+    // A file that is shorter leaves zeros, which begin no picture.
+    let _ = again.read_at(&mut start, 0);
+    if is_photo(&start) {
+        Unpacked::open(again).map(Content::Picture)
+    } else {
+        open_pdf(file, password).map(Content::Pdf)
+    }
+}
+
+/// Open a PDF, with a password if it is locked.
 ///
 /// A file may have been locked with the bytes of UTF-8 or with those of Latin-1. poppler turns
 /// the password into Latin-1 and tries again with UTF-8 when that is wrong, but its second try
 /// does not work: 26.07 finds no pages then, and 24.02 calls the file broken. So both are first
 /// tries here. For UTF-8 poppler gets words whose Latin-1 is the UTF-8 of the password.
-fn open(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Document, Trouble> {
+fn open_pdf(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Document, Trouble> {
     let document = match (open_once(file, None), password) {
         (Err(Trouble::Locked), Some(words)) => {
             let bytes: String = words.bytes().map(char::from).collect();
@@ -155,9 +194,9 @@ fn open_once(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Docu
     })
 }
 
-/// An open document and the window that looks at it.
+/// An open file and the window that looks at it.
 struct Shown<'a> {
-    document: &'a Document,
+    content: &'a Content,
     reader: &'a Reader,
     /// Bytes in each place of the shared memory.
     size: usize,
@@ -177,15 +216,11 @@ impl Shown<'_> {
     }
 
     fn sizes(&self) -> Result<()> {
-        let count = self.document.n_pages();
+        let count = self.content.count();
         self.reader.note(0, COUNT, count as u64)?;
         // A page that cannot be read gets a size all the same, and stays white.
         let sizes: Vec<Size> = (0..count)
-            .map(|number| {
-                self.document
-                    .page(number)
-                    .map_or(Size::new(0, 0), |page| page::size(&page))
-            })
+            .map(|number| self.content.page(number).map_or(Size::new(0, 0), |page| page.size()))
             .collect();
         for some in sizes.chunks((self.size / EACH).max(1)) {
             // The window begins no turn before it has every size, so they are always wanted.
@@ -207,8 +242,7 @@ impl Shown<'_> {
 
     /// The letters of a page, in as many pieces as they need. A page without letters has one too.
     fn letters(&self, turn: u32, page: usize) -> Result<()> {
-        let letters = self.document.page(page as i32).map(|page| page::letters(&page));
-        let letters = letters.unwrap_or_default();
+        let letters = self.content.page(page).map_or(Vec::new(), |page| page.letters());
         let each = (self.size.saturating_sub(HEAD) / text::EACH).max(1);
         let last = letters.len().div_ceil(each).max(1) - 1;
         for number in 0..=last {
@@ -228,7 +262,7 @@ impl Shown<'_> {
             return Ok(());
         };
         // A wish always gets its answer: a page that cannot be read is white paper.
-        let page = self.document.page(part.page as i32);
+        let page = self.content.page(part.page);
         let mut surface = page::draw(page.as_ref(), look, part).map_err(Error::other)?;
         let picture = Picture {
             points: Points::Bgra,

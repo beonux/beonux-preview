@@ -5,5 +5,6 @@
 #![forbid(unsafe_code)]
 
 pub mod ask;
+pub mod photo;
 pub mod text;
 pub mod view;
