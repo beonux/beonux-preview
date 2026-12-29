@@ -6,6 +6,7 @@ check:
 	@cargo fmt --all --check
 	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings
+	@cargo clippy --manifest-path fuzz/Cargo.toml --locked -- -D warnings
 	@cargo test --locked --workspace
 
 test: check
