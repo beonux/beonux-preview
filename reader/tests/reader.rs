@@ -27,10 +27,11 @@ mod linux {
     const PLACE: usize = 400 * 400 * 4;
 
     pub fn main() {
-        let tries: [(&str, fn()); 8] = [
+        let tries: [(&str, fn()); 9] = [
             ("the sizes of all pages come first", sizes),
             ("a part has the colours of the page", colours),
             ("a turned page has its corner elsewhere", turned),
+            ("words are drawn with a font of the system", words),
             ("old wishes are not drawn", old_wishes),
             ("many sizes come in several pieces", many_pages),
             ("a file that is no PDF is told", broken),
@@ -45,15 +46,23 @@ mod linux {
 
     /// A PDF whose pages have these sides in points: red at the upper left, blue elsewhere.
     fn pdf(pages: &[(u32, u32)]) -> Vec<u8> {
+        drawn(pages, |width, height| {
+            let (half, up) = (width / 2, height / 2);
+            format!("0 0 1 rg 0 0 {width} {height} re f 1 0 0 rg 0 {up} {half} {up} re f")
+        })
+    }
+
+    /// A PDF whose pages are drawn by these words of PDF. The font F is not in the file.
+    fn drawn(pages: &[(u32, u32)], draw: fn(u32, u32) -> String) -> Vec<u8> {
         let mut objects = vec!["<</Type/Catalog/Pages 2 0 R>>".to_owned(), String::new()];
         let mut kids = String::new();
-        for (width, height) in pages {
-            let (half, up) = (width / 2, height / 2);
-            let drawing = format!("0 0 1 rg 0 0 {width} {height} re f 1 0 0 rg 0 {up} {half} {up} re f");
+        let font = "/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>";
+        for &(width, height) in pages {
+            let drawing = draw(width, height);
             objects.push(format!("<</Length {}>>stream\n{drawing}\nendstream", drawing.len()));
             let content = objects.len();
             objects.push(format!(
-                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 {width} {height}]/Contents {content} 0 R>>"
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 {width} {height}]{font}/Contents {content} 0 R>>"
             ));
             kids += &format!("{} 0 R ", objects.len());
         }
@@ -233,6 +242,24 @@ mod linux {
                 let right = if (across, down) == corner { RED } else { BLUE };
                 assert_eq!(seen, right, "{quarters} quarters, {across} {down}");
             }
+        }
+    }
+
+    /// The font is not in the file, so the reader must find one although it is locked in.
+    fn words() {
+        let file = drawn(&[(400, 100)], |_, _| {
+            "BT /F 48 Tf 20 30 Td (Beonux Preview) Tj ET".to_owned()
+        });
+        let mut opened = open(&file);
+        opened.sizes().unwrap();
+        opened.ask(PLAIN, &[part(0, 0, 0, 400, 100)]);
+        let (_, held) = opened.picture();
+        let bytes = content(&held);
+        let dark = bytes.chunks_exact(4).filter(|point| point[0] < 64).count();
+        assert!((1_000..8_000).contains(&dark), "{dark} dark points");
+        if let Some(place) = std::env::var_os("BEONUX_PREVIEW_PICTURE") {
+            let grey: Vec<u8> = bytes.chunks_exact(4).map(|point| point[0]).collect();
+            std::fs::write(place, [b"P5 400 100 255\n", &grey[..]].concat()).unwrap();
         }
     }
 
