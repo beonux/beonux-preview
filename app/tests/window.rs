@@ -28,11 +28,11 @@ mod linux {
         if std::env::args().next().unwrap().ends_with("beonux-preview-reader") {
             return hostile::main();
         }
-        // The app looks for its reader beside itself, and cargo puts a test one folder deeper.
-        let here = std::env::current_exe().unwrap();
-        let beside = here.with_file_name("beonux-preview-reader");
+        // The app looks for its reader beside itself. Cargo puts it beside the app, and a test elsewhere.
+        let beside = std::env::current_exe().unwrap().with_file_name("beonux-preview-reader");
         let _ = std::fs::remove_file(&beside);
-        let reader = here.parent().unwrap().with_file_name("beonux-preview-reader");
+        let reader = PathBuf::from(env!("CARGO_BIN_EXE_beonux-preview")).with_file_name("beonux-preview-reader");
+        assert!(reader.exists(), "run `make window`, which builds the reader first");
         std::os::unix::fs::symlink(reader, &beside).unwrap();
         // `run` owns the main loop as long as the app lives. Here nothing runs, so it is owned here.
         let work = glib::MainContext::default();
