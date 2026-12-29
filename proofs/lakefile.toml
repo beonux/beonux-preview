@@ -1,0 +1,6 @@
+name = "preview_proofs"
+version = "0.0.1"
+defaultTargets = ["PreviewProofs"]
+
+[[lean_lib]]
+name = "PreviewProofs"
