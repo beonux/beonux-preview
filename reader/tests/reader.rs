@@ -447,12 +447,18 @@ mod linux {
     }
 
     fn alone() {
-        let ended = Command::new(env!("CARGO_BIN_EXE_beonux-preview-reader"))
-            .output()
-            .unwrap();
-        assert!(!ended.status.success());
-        let said = String::from_utf8(ended.stderr).unwrap();
-        assert_eq!(said, "beonux-preview-reader: COUNT and SIZE are needed\n");
+        let said = |numbers: &[&str]| {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_beonux-preview-reader"));
+            hand(command.args(numbers), vec![std::io::pipe().unwrap().0.into()]);
+            let ended = command.output().unwrap();
+            assert!(!ended.status.success());
+            String::from_utf8(ended.stderr).unwrap()
+        };
+        assert_eq!(said(&[]), "beonux-preview-reader: COUNT and SIZE are needed\n");
+        assert_eq!(
+            said(&["3", "4096"]),
+            "beonux-preview-reader: five open files are needed\n"
+        );
     }
 
     /// Cut a good PDF at many places, and change a byte at many. Whatever poppler makes of it,

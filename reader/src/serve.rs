@@ -52,17 +52,12 @@ pub fn run() -> Result<()> {
         read: &read,
         devices: &[],
     })?;
-    let mut files = files.into_iter();
-    let mut next = || {
-        files
-            .next()
-            .ok_or_else(|| Error::other("a file and a password are needed"))
+    let Ok([file, words, memory, pieces, orders]) = <[OwnedFd; 5]>::try_from(files) else {
+        return Err(Error::other("five open files are needed"));
     };
-    let (file, password) = (next()?, password(next()?)?);
-    let ends: Vec<OwnedFd> = files.collect();
-    let ends = ends.try_into().map_err(|_| Error::other("three ends are needed"))?;
+    let password = password(words)?;
     let count = u8::try_from(count).map_err(Error::other)?;
-    let (reader, orders) = Reader::new(ends, count, size)?;
+    let (reader, orders) = Reader::new([memory, pieces, orders], count, size)?;
     let (tell, wishes) = channel();
     thread::spawn(move || listen(orders, &tell));
     match open(&file, password.as_deref()) {
