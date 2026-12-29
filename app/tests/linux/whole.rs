@@ -207,10 +207,10 @@ pub fn no_print(app: &gtk::Application) {
     let seen = Seen::open(app, "Long.pdf", &drawn(&vec![page; 400]));
     seen.wait_for("1 of 400");
     act(&seen, "print");
-    until("some pages are prepared", || sheet(&seen).printing() > Some(5));
+    // One question and not two: a fast computer may prepare the rest between them.
     until("it says how far it is", || {
-        let page = sheet(&seen).printing().unwrap();
-        page > 0 && seen.says(&format!("{} of 400", page + 1))
+        let page = sheet(&seen).printing().unwrap_or(0);
+        page > 5 && seen.says(&format!("{} of 400", page + 1))
     });
     seen.press("Stop");
     assert_eq!((papers(), sheet(&seen).printing()), (0, None));
