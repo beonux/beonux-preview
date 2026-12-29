@@ -13,6 +13,8 @@ const WHOLE: Look = Look { dots: 96, quarters: 0 };
 const PNG: &[u8] = include_bytes!("../files/photo.png");
 const JPEG: &[u8] = include_bytes!("../files/photo.jpg");
 const TIFF: &[u8] = include_bytes!("../files/photo.tiff");
+/// libheif reads it in the way in which it reads a photo of a phone, with another decoder.
+const AVIF: &[u8] = include_bytes!("../files/photo.avif");
 
 /// The colours of the four quarters: above from the left, then below.
 fn quarters(opened: &mut Opened, look: Look, (width, height): (u32, u32)) -> [[u8; 3]; 4] {
@@ -30,7 +32,7 @@ fn near(found: [[u8; 3]; 4], wanted: [[u8; 3]; 4]) -> bool {
 }
 
 pub fn every_kind() {
-    for file in [PNG, JPEG, TIFF] {
+    for file in [PNG, JPEG, TIFF, AVIF] {
         let mut opened = open(file);
         assert_eq!(opened.sizes().unwrap(), [Size::new(3_000, 2_250)]);
         let found = quarters(&mut opened, WHOLE, (40, 30));
@@ -94,6 +96,10 @@ pub fn on_paper() {
     opened.sizes().unwrap();
     let found = quarters(&mut opened, WHOLE, (40, 30));
     assert_eq!(found, [RED, WHITE, BLUE, WHITE]);
+    let mut opened = open(include_bytes!("../files/clear.avif"));
+    opened.sizes().unwrap();
+    let found = quarters(&mut opened, WHOLE, (40, 30));
+    assert!(near(found, [RED, WHITE, BLUE, WHITE]), "{found:?}");
 }
 
 pub fn refused() {
@@ -105,6 +111,15 @@ pub fn refused() {
         assert_eq!(open(&file[..file.len() / 2]).sizes(), Err(Trouble::Broken));
     }
     assert_eq!(open(&JPEG[..3]).sizes(), Err(Trouble::Broken));
+    // The sides stand behind the word `ispe` and four more bytes.
+    let sides = AVIF.windows(4).position(|name| name == b"ispe").unwrap() + 8;
+    for (side, trouble) in [(65_536_u32, Trouble::Large), (0, Trouble::Broken)] {
+        let mut changed = AVIF.to_vec();
+        changed[sides..sides + 4].copy_from_slice(&side.to_be_bytes());
+        changed[sides + 4..sides + 8].copy_from_slice(&side.to_be_bytes());
+        assert_eq!(open(&changed).sizes(), Err(trouble), "{side}");
+    }
+    assert_eq!(open(&AVIF[..12]).sizes(), Err(Trouble::Broken));
     // Long and thin: few points, but one side is more than can be drawn.
     huge[16..24].copy_from_slice(&[0, 1, 0, 0, 0, 0, 0, 1]);
     assert!(open(&huge).sizes().is_err());
@@ -113,7 +128,7 @@ pub fn refused() {
 /// Good files that were cut or changed.
 pub fn changed() -> Vec<Vec<u8>> {
     let mut files = Vec::new();
-    for good in [PNG, JPEG, TIFF] {
+    for good in [PNG, JPEG, TIFF, AVIF] {
         files.extend((0..good.len()).step_by(41).map(|at| good[..at].to_vec()));
         files.extend((0..good.len()).step_by(17).map(|at| {
             let mut changed = good.to_vec();

@@ -4,7 +4,12 @@
 //! It is read before anything unpacks the picture, so one that is too large for the memory is
 //! refused in time. Whatever the bytes are, this gives an answer or nothing.
 
+mod about;
+mod tags;
+
 use crate::view::{LONGEST, Size};
+pub use about::{About, about, about_tags};
+use tags::{HEIGHT, STANDS, Tags, WIDTH};
 
 /// The most points of a picture. Each takes four bytes once it is unpacked.
 pub const POINTS: u64 = 100_000_000;
@@ -51,6 +56,16 @@ impl Stands {
 }
 
 impl Photo {
+    /// A picture that is stored as it stands. Nothing when it has no points.
+    #[must_use]
+    pub fn upright(width: u32, height: u32) -> Option<Self> {
+        (width > 0 && height > 0).then_some(Self {
+            width,
+            height,
+            stands: Stands::default(),
+        })
+    }
+
     /// The size of the page that it makes, as it is stored. A picture that is longer than any
     /// page becomes smaller as a whole.
     #[must_use]
@@ -84,23 +99,42 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG: &[u8] = b"\xff\xd8\xff";
 const TIFF: [&[u8]; 2] = [b"II*\0", b"MM\0*"];
 
-/// Whether a file that starts like this is a picture that Preview reads.
+/// The names of HEIF at the ninth byte, and what people call them. Phones write the first two.
+const HEIF: [(&[u8], &str); 6] = [
+    (b"heic", "HEIC"),
+    (b"heix", "HEIC"),
+    (b"heim", "HEIC"),
+    (b"heis", "HEIC"),
+    (b"mif1", "HEIF"),
+    (b"avif", "AVIF"),
+];
+
+/// Which HEIF a file is that starts like this.
+fn heif(start: &[u8]) -> Option<&'static str> {
+    let name = start.get(4..12)?.strip_prefix(b"ftyp")?;
+    HEIF.iter().find(|(sign, _)| *sign == name).map(|(_, kind)| *kind)
+}
+
+/// Whether libheif has to unpack a picture that starts like this.
+#[must_use]
+pub fn is_heif(start: &[u8]) -> bool {
+    heif(start).is_some()
+}
+
+/// Whether a file that starts like this is a picture that Preview reads. Twelve bytes are enough.
 #[must_use]
 pub fn is_photo(start: &[u8]) -> bool {
-    start.starts_with(PNG) || start.starts_with(JPEG) || TIFF.iter().any(|sign| start.starts_with(sign))
+    is_heif(start)
+        || start.starts_with(PNG)
+        || start.starts_with(JPEG)
+        || TIFF.iter().any(|sign| start.starts_with(sign))
 }
 
 /// Read the head of a picture. Nothing when it is damaged or of another kind.
 #[must_use]
 pub fn read(bytes: &[u8]) -> Option<Photo> {
-    let (width, height, number) = if bytes.starts_with(PNG) {
-        png(bytes)?
-    } else if bytes.starts_with(JPEG) {
-        jpeg(bytes)?
-    } else {
-        let tags = Tags::new(bytes)?;
-        (tags.number(WIDTH)?, tags.number(HEIGHT)?, tags.number(STANDS))
-    };
+    let (width, height, tags) = head(bytes)?;
+    let number = tags.and_then(|tags| tags.number(STANDS));
     (width > 0 && height > 0).then(|| Photo {
         width,
         height,
@@ -108,14 +142,39 @@ pub fn read(bytes: &[u8]) -> Option<Photo> {
     })
 }
 
-/// Width, height and the number of the camera.
-type Head = (u32, u32, Option<u32>);
+/// Width, height and what the camera wrote.
+type Head<'a> = (u32, u32, Option<Tags<'a>>);
+
+/// The kind of a picture, as people call it.
+#[must_use]
+pub fn kind(bytes: &[u8]) -> &'static str {
+    if let Some(kind) = heif(bytes) {
+        kind
+    } else if bytes.starts_with(PNG) {
+        "PNG"
+    } else if bytes.starts_with(JPEG) {
+        "JPEG"
+    } else {
+        "TIFF"
+    }
+}
+
+fn head(bytes: &[u8]) -> Option<Head<'_>> {
+    if bytes.starts_with(PNG) {
+        png(bytes)
+    } else if bytes.starts_with(JPEG) {
+        jpeg(bytes)
+    } else {
+        let tags = Tags::new(bytes)?;
+        Some((tags.number(WIDTH)?, tags.number(HEIGHT)?, Some(tags)))
+    }
+}
 
 /// A PNG is a row of chunks: a length, a name of four letters, the content and a sum of four bytes.
-fn png(bytes: &[u8]) -> Option<Head> {
+fn png(bytes: &[u8]) -> Option<Head<'_>> {
     let mut rest = bytes.get(PNG.len()..)?;
     let mut sides = None;
-    let mut number = None;
+    let mut tags = None;
     while let Some((length, after)) = rest.split_first_chunk::<4>() {
         let length = u32::from_be_bytes(*length) as usize;
         let Some((name, after)) = after.split_first_chunk::<4>() else {
@@ -124,13 +183,13 @@ fn png(bytes: &[u8]) -> Option<Head> {
         let Some(content) = after.get(..length) else { break };
         match name {
             b"IHDR" => sides = Some((big(content)?, big(content.get(4..)?)?)),
-            b"eXIf" => number = Tags::new(content).and_then(|tags| tags.number(STANDS)),
+            b"eXIf" => tags = Tags::new(content),
             _ => {}
         }
         rest = after.get(length + 4..).unwrap_or_default();
     }
     let (width, height) = sides?;
-    Some((width, height, number))
+    Some((width, height, tags))
 }
 
 fn big(bytes: &[u8]) -> Option<u32> {
@@ -138,8 +197,8 @@ fn big(bytes: &[u8]) -> Option<u32> {
 }
 
 /// A JPEG is a row of parts: 255, a number, a length that counts itself, and the content.
-fn jpeg(bytes: &[u8]) -> Option<Head> {
-    let mut number = None;
+fn jpeg(bytes: &[u8]) -> Option<Head<'_>> {
+    let mut tags = None;
     let mut rest = bytes.get(2..)?;
     loop {
         // More than one 255 may stand in front of a part.
@@ -158,75 +217,15 @@ fn jpeg(bytes: &[u8]) -> Option<Head> {
                 return Some((
                     u16::from_be_bytes([w1, w2]).into(),
                     u16::from_be_bytes([h1, h2]).into(),
-                    number,
+                    tags,
                 ));
             }
             225 => {
-                let tags = content.strip_prefix(b"Exif\0\0").and_then(Tags::new);
-                number = number.or(tags.and_then(|tags| tags.number(STANDS)));
+                tags = tags.or(content.strip_prefix(b"Exif\0\0").and_then(Tags::new));
             }
             _ => {}
         }
         rest = &after[length..];
-    }
-}
-
-const WIDTH: u16 = 256;
-const HEIGHT: u16 = 257;
-const STANDS: u16 = 274;
-
-/// The first list of tags of a TIFF. Cameras write one into a JPEG or a PNG too.
-struct Tags<'a> {
-    /// Whether the last byte of a number is its largest.
-    little: bool,
-    /// Twelve bytes for each: name, kind, count, value.
-    list: &'a [u8],
-}
-
-impl<'a> Tags<'a> {
-    fn new(bytes: &'a [u8]) -> Option<Self> {
-        let little = bytes.starts_with(TIFF[0]);
-        if !little && !bytes.starts_with(TIFF[1]) {
-            return None;
-        }
-        let empty = Self { little, list: &[] };
-        let at = empty.long(bytes.get(4..)?)? as usize;
-        let list = bytes.get(at..)?;
-        let count = usize::from(empty.short(list)?);
-        let list = &list[2..];
-        // A list that is cut off keeps what is there.
-        Some(Self {
-            little,
-            list: &list[..list.len().min(count * 12)],
-        })
-    }
-
-    /// The value of a tag that is one whole number.
-    fn number(&self, name: u16) -> Option<u32> {
-        let tag = self.list.chunks_exact(12).find(|tag| self.short(tag) == Some(name))?;
-        match self.short(&tag[2..])? {
-            3 => self.short(&tag[8..]).map(u32::from),
-            4 => self.long(&tag[8..]),
-            _ => None,
-        }
-    }
-
-    fn short(&self, bytes: &[u8]) -> Option<u16> {
-        let two = *bytes.first_chunk()?;
-        Some(if self.little {
-            u16::from_le_bytes(two)
-        } else {
-            u16::from_be_bytes(two)
-        })
-    }
-
-    fn long(&self, bytes: &[u8]) -> Option<u32> {
-        let four = *bytes.first_chunk()?;
-        Some(if self.little {
-            u32::from_le_bytes(four)
-        } else {
-            u32::from_be_bytes(four)
-        })
     }
 }
 

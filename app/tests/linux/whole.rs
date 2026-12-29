@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the file says about itself, its links, and all of it on paper.
+
+use beonux_preview::sheet::Sheet;
+
+use super::*;
+
+/// Two pages of 600 by 800. On the first one a link stands at the top and one in the middle.
+fn file() -> Vec<u8> {
+    let page = |more: &str| format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]{more}>>");
+    let link = |place: &str, to: &str| format!("<</Type/Annot/Subtype/Link/Rect[{place}]{to}>>");
+    let links = [
+        link(
+            "0 700 600 800",
+            "/A<</S/URI/URI(https://bank.example@other.example/login)>>",
+        ),
+        link("0 350 600 450", "/Dest[4 0 R/Fit]"),
+    ];
+    file_of(
+        &[
+            "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
+            "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>".to_owned(),
+            page(&format!("/Annots[{}]", links.concat())),
+            page(""),
+            "<</Title(The long way)/CreationDate(D:20261229140500Z)>>".to_owned(),
+        ],
+        "/Info 5 0 R",
+    )
+}
+
+fn act(seen: &Seen, name: &str) {
+    gio::prelude::ActionGroupExt::activate_action(&action_group(seen), name, None);
+}
+
+fn sheet(seen: &Seen) -> Sheet {
+    seen.sheet().downcast().unwrap()
+}
+
+/// Open the file and wait until its links are there.
+fn open(app: &gtk::Application) -> Seen {
+    let seen = Seen::open(app, "Way.pdf", &file());
+    seen.wait_for("1 of 2");
+    until("its links are there", || {
+        act(&seen, "next-link");
+        sheet(&seen).link().is_some()
+    });
+    seen.wait_for("Open other.example?");
+    act(&seen, "away");
+    seen
+}
+
+fn room_for_a_finger(seen: &Seen, names: &[&str]) {
+    for name in names {
+        let height = || seen.button(name).compute_bounds(&seen.0).unwrap().height();
+        until("the button has room for a finger", || height() >= 44.0);
+    }
+}
+
+pub fn about(app: &gtk::Application) {
+    let seen = open(app);
+    assert!(!seen.says("Title"));
+    seen.parts::<gtk::ToggleButton>()
+        .iter()
+        .find(|button| button.tooltip_text().unwrap() == "About this file, print")
+        .unwrap()
+        .emit_clicked();
+    for said in [
+        "Name",
+        "Size",
+        "Number of pages",
+        "Kind",
+        "PDF",
+        "Title",
+        "The long way",
+        "Made on",
+        "29 December 2026, 14:05",
+    ] {
+        assert!(seen.says(said), "{said}");
+    }
+    room_for_a_finger(&seen, &["Print…", "Open with another app…"]);
+    act(&seen, "away");
+    assert!(!seen.says("Title"));
+    act(&seen, "about");
+    assert!(seen.says("Title"));
+    // Nothing in this test can open it, or a window asks. Neither may stop the app.
+    seen.press("Open with another app…");
+    act(&seen, "about");
+    // With nothing else to put away, Escape ends the search.
+    act(&seen, "search");
+    act(&seen, "away");
+    until("the row is gone", || seen.parts::<gtk::SearchEntry>().is_empty());
+    seen.close(app);
+}
+
+pub fn photo(app: &gtk::Application) {
+    let photo = include_bytes!("../../../reader/tests/files/place.jpg");
+    let seen = Seen::open(app, "Place.jpg", photo);
+    seen.wait_for("100 %");
+    act(&seen, "about");
+    for said in ["Camera", "Beonux Test camera", "Taken on", "48.85820° N, 2.29450° W"] {
+        assert!(seen.says(said), "{said}");
+    }
+    assert!(!seen.says("Number of pages"));
+    act(&seen, "next-link");
+    assert_eq!(sheet(&seen).link(), None);
+    seen.close(app);
+}
+
+pub fn links(app: &gtk::Application) {
+    let seen = open(app);
+    let sheet = sheet(&seen);
+    until("the page has its size", || sheet.width() > 1);
+    let (width, height) = (f64::from(sheet.width()), f64::from(sheet.height()));
+    let (top, middle, below) = (
+        (width / 2.0, height * 0.05),
+        (width / 2.0, height / 2.0),
+        (width / 2.0, height * 0.8),
+    );
+    let cursor = |at| {
+        sheet.hover(at);
+        sheet.cursor().and_then(|cursor| cursor.name())
+    };
+    assert_eq!(cursor(top).as_deref(), Some("pointer"));
+    assert_eq!(cursor(below), None);
+    assert_eq!(cursor((2.0, top.1)), None, "beside the page there is no link");
+    sheet.release(false, 1, below);
+    assert_eq!(sheet.link(), None);
+    for finger in [true, false] {
+        sheet.press(finger, false, top);
+        sheet.release(finger, 1, top);
+        // It says whose address it is, and not whom it pretends to be.
+        seen.wait_for("Open other.example?");
+        assert!(seen.says("https://bank.example@other.example/login"));
+        room_for_a_finger(&seen, &["Open", "Not now"]);
+        seen.press("Not now");
+        assert!(!seen.says("Open other.example?"));
+        assert_eq!(sheet.link(), None);
+    }
+    sheet.release(false, 1, top);
+    seen.wait_for("Open other.example?");
+    seen.press("Open");
+    assert_eq!(sheet.link(), None);
+    // No app opens it here, and that is said.
+    seen.wait_for("No app opens this address.");
+    seen.press("Close");
+    // One inside of the file is followed at once.
+    sheet.release(true, 1, middle);
+    seen.wait_for("2 of 2");
+    seen.close(app);
+}
+
+pub fn link_keys(app: &gtk::Application) {
+    let seen = open(app);
+    act(&seen, "follow");
+    assert!(seen.says("1 of 2"), "there is nothing to follow");
+    act(&seen, "next-link");
+    seen.wait_for("Open other.example?");
+    act(&seen, "next-link");
+    seen.wait_for("Go to page 2?");
+    act(&seen, "next-link");
+    seen.wait_for("Open other.example?");
+    act(&seen, "next-link");
+    seen.wait_for("Go to page 2?");
+    seen.press("Go");
+    seen.wait_for("2 of 2");
+    seen.close(app);
+}
+
+/// The files for a printer that this process has now.
+fn papers() -> usize {
+    let start = format!("beonux-preview-{}-", std::process::id());
+    let all = std::fs::read_dir(std::env::temp_dir()).unwrap();
+    all.filter(|file| file.as_ref().unwrap().file_name().to_string_lossy().starts_with(&start))
+        .count()
+}
+
+pub fn print(app: &gtk::Application) {
+    let seen = open(app);
+    act(&seen, "print");
+    assert!(seen.says("Preparing the pages for the printer…"));
+    act(&seen, "print");
+    assert_eq!(papers(), 1, "it is prepared once");
+    until("the window for the printer", || gtk::Window::list_toplevels().len() > 1);
+    assert!(!seen.says("Preparing the pages for the printer…"));
+    for window in gtk::Window::list_toplevels() {
+        let window: gtk::Window = window.downcast().unwrap();
+        if window != seen.0 {
+            window.close();
+        }
+    }
+    until("nothing is left on the disk", || papers() == 0);
+    // The pages can be turned again.
+    act(&seen, "forward");
+    seen.wait_for("2 of 2");
+    seen.close(app);
+}
+
+pub fn no_print(app: &gtk::Application) {
+    app.activate();
+    let empty = Seen(app.windows().remove(0));
+    act(&empty, "print");
+    act(&empty, "next-link");
+    assert_eq!(papers(), 0, "there is nothing to print");
+    empty.close(app);
+
+    let page = format!("BT /F 8 Tf 9 9 Td {} ET", "(word) Tj ".repeat(500));
+    let seen = Seen::open(app, "Long.pdf", &drawn(&vec![page; 400]));
+    seen.wait_for("1 of 400");
+    act(&seen, "print");
+    until("some pages are prepared", || sheet(&seen).printing() > Some(5));
+    until("it says how far it is", || {
+        let page = sheet(&seen).printing().unwrap();
+        page > 0 && seen.says(&format!("{} of 400", page + 1))
+    });
+    seen.press("Stop");
+    assert_eq!((papers(), sheet(&seen).printing()), (0, None));
+    act(&seen, "forward");
+    seen.wait_for("2 of 400");
+    until("its letters are there", || {
+        act(&seen, "choose-all");
+        sheet(&seen).chosen().is_some()
+    });
+    // Somebody else has files with the names that come next. They are not touched.
+    let name = |number| std::env::temp_dir().join(format!("beonux-preview-{}-{number}.pdf", std::process::id()));
+    (0..99).for_each(|number| std::fs::write(name(number), "theirs").unwrap());
+    act(&seen, "print");
+    seen.wait_for("The pages could not be prepared");
+    seen.press("Close");
+    for number in 0..99 {
+        assert_eq!(std::fs::read(name(number)).unwrap(), b"theirs");
+        std::fs::remove_file(name(number)).unwrap();
+    }
+    // A disk without room, as Linux offers one for tests.
+    sheet(&seen).print(std::fs::File::options().write(true).open("/dev/full").unwrap());
+    seen.wait_for("The pages could not be prepared");
+    seen.press("Close");
+    seen.close(app);
+}

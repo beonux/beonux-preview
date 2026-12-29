@@ -20,6 +20,7 @@ mod linux {
 
     mod hostile;
     mod letters;
+    mod whole;
 
     const LOCKED: &[u8] = include_bytes!("../../reader/tests/files/locked.pdf");
 
@@ -41,7 +42,7 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 17] = [
+        let tries: [(&str, Try); 23] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", room_for_a_finger),
@@ -55,6 +56,15 @@ mod linux {
             ("two pages are drawn at once", two_pages),
             ("without a reader the window says so", no_reader),
             ("the program itself starts", program),
+            ("the panel says what is known about the file", whole::about),
+            ("a photo says its day and its place", whole::photo),
+            ("a link shows where it leads before it opens", whole::links),
+            ("the keys reach every link", whole::link_keys),
+            ("every page is prepared for the printer", whole::print),
+            (
+                "printing can be stopped, and says when there is no room",
+                whole::no_print,
+            ),
             ("words are found in the whole file", letters::search),
             ("a mouse chooses letters, and they are copied", letters::mouse),
             ("a finger chooses letters only after a rest", letters::finger),
@@ -182,6 +192,11 @@ mod linux {
             kids += &format!("{} 0 R ", objects.len());
         }
         objects[1] = format!("<</Type/Pages/Kids[{kids}]/Count {count}>>");
+        file_of(&objects, "")
+    }
+
+    /// A PDF with these objects, the first of which is its catalogue.
+    fn file_of(objects: &[String], more: &str) -> Vec<u8> {
         let mut file = "%PDF-1.4\n".to_owned();
         let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
         for (number, object) in objects.iter().enumerate() {
@@ -190,7 +205,7 @@ mod linux {
         }
         let start = file.len();
         let end = format!(
-            "trailer<</Size {}/Root 1 0 R>>\nstartxref\n{start}\n%%EOF\n",
+            "trailer<</Size {}/Root 1 0 R{more}>>\nstartxref\n{start}\n%%EOF\n",
             objects.len() + 1
         );
         (file + &table + &end).into_bytes()
@@ -232,7 +247,7 @@ mod linux {
         seen.wait_for("1 of 2");
         until("the buttons have their size", || seen.button("Larger").width() > 0);
         let buttons = seen.parts::<gtk::Button>();
-        assert_eq!(buttons.len(), 8);
+        assert_eq!(buttons.len(), 9);
         for button in buttons {
             let name = button.tooltip_text().unwrap();
             // With its padding, which `width` leaves out.
@@ -324,7 +339,7 @@ mod linux {
         let seen = Seen::open(app, "Green.png", &green.save_to_png_bytes());
         seen.wait_for("100 %");
         until("green", || seen.colour(0.5, 0.5) == [0, 128, 0]);
-        assert_eq!(seen.parts::<gtk::Button>().len(), 5, "no buttons for pages");
+        assert_eq!(seen.parts::<gtk::Button>().len(), 6, "no buttons for pages");
         seen.close(app);
     }
 
@@ -384,7 +399,7 @@ mod linux {
     fn ends(app: &gtk::Application) {
         until("no reader is left from before", || readers() == 0);
         let one = Seen::open(app, "One.pdf", &pdf(1));
-        until("the page is shown", || one.parts::<gtk::Button>().len() == 5);
+        until("the page is shown", || one.parts::<gtk::Button>().len() == 6);
         assert_eq!(readers(), 1);
         one.close(app);
         until("its reader has ended", || readers() == 0);
@@ -401,6 +416,8 @@ mod linux {
             hostile::TOO_MANY,
             hostile::WRONG_PART,
             hostile::WRONG_LETTERS,
+            hostile::WRONG_LINKS,
+            hostile::WRONG_FACTS,
         ] {
             let seen = Seen::open(app, "Any.pdf", word.as_bytes());
             seen.wait_for("It is damaged, or it is neither a picture nor a PDF.");

@@ -15,6 +15,8 @@ pub struct Bar {
     pub all: gtk::Box,
     pages: gtk::Box,
     search: gtk::Button,
+    /// Shows the panel about the file, or puts it away.
+    pub about: gtk::ToggleButton,
     back: gtk::Button,
     forward: gtk::Button,
     page: gtk::Label,
@@ -34,6 +36,7 @@ impl Bar {
         open.set_action_name(Some("win.open"));
         let search = round("edit-find-symbolic", &say("Search in this file"));
         search.set_action_name(Some("win.search"));
+        let about = toggle("help-about-symbolic", &say("About this file, print"));
         smaller.set_action_name(Some("win.smaller"));
         larger.set_action_name(Some("win.larger"));
         turn.set_action_name(Some("win.turn"));
@@ -65,10 +68,12 @@ impl Bar {
         all.append(&middle);
         all.append(&turn);
         all.append(&search);
+        all.append(&about);
         Self {
             all,
             pages,
             search,
+            about,
             back,
             forward,
             page,

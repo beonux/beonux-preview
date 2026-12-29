@@ -178,6 +178,22 @@ impl Sight {
         Some((page, under(point, *self.pages.get(page)?, self.look())))
     }
 
+    /// The page at a point of the window and the point on it. Nothing beside the pages.
+    #[must_use]
+    pub fn on(&self, at: [u32; 2]) -> Option<(usize, [u32; 2])> {
+        let found = self.under(at)?;
+        let (left, top, width, height) = self.column.sheet(found.0)?;
+        let within = |at: u32, corner: i64, start: u64, side: u32| {
+            let far = u64::try_from(i64::from(at) - corner)
+                .ok()
+                .and_then(|far| far.checked_sub(start));
+            far.is_some_and(|far| far < side.into())
+        };
+        let [across, down] = self.corner();
+        let on = within(at[0], across, left.into(), width) && within(at[1], down, top, height);
+        on.then_some(found)
+    }
+
     /// Scroll until this is seen. What is seen already does not move.
     pub fn reveal(&mut self, page: usize, area: Area) {
         let Some([left, top, right, bottom]) = self.lies(page, area) else {

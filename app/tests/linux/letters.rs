@@ -124,6 +124,8 @@ pub fn mouse(app: &gtk::Application) {
             into.replace(words.unwrap().unwrap().into());
         });
     until("it is on the clipboard", || *copied.borrow() == "Beonux Preview");
+    sheet.hover(at(&seen, 0.1));
+    assert_eq!(sheet.cursor().unwrap().name().unwrap(), "text");
     // With Shift it goes on from where it began.
     sheet.press(false, true, at(&seen, 0.0));
     assert_eq!(sheet.chosen().unwrap(), "B");

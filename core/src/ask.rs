@@ -27,6 +27,8 @@ pub const DRAW: u8 = 3;
 
 /// A note of the window: the letters of this page are wanted.
 pub const LETTERS: u8 = 4;
+/// A note of the window: a PDF of the whole file is wanted, for a printer.
+pub const PRINT: u8 = 5;
 
 /// The longest password in bytes that the reader takes.
 pub const PASSWORD: usize = 1_024;
@@ -35,6 +37,12 @@ pub const PASSWORD: usize = 1_024;
 pub const SIZES: u8 = 1;
 /// Or the letters of a page, behind [`write_head`].
 pub const TEXT: u8 = 2;
+/// Or what the file says about itself, as [`crate::info`] writes it. It comes before the sizes.
+pub const ABOUT: u8 = 3;
+/// Or the links of a page, as [`crate::link`] writes them. They come before its letters.
+pub const LINKS: u8 = 4;
+/// Or a part of the PDF for a printer, behind [`write_head`] of page 0.
+pub const PAPER: u8 = 5;
 /// A note of the reader: why it shows nothing. See [`Trouble`].
 pub const TROUBLE: u8 = 1;
 /// A note of the reader: how many pages there are. Their sizes follow.

@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
+
 [lib]
 bench = false
 

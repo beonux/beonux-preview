@@ -11,6 +11,8 @@ use cairo::{Context, Extend, Format, ImageSurface};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 
+use crate::facts::{self, Facts};
+use crate::heif;
 use crate::page::turn;
 
 /// The largest file of a picture. The kinds that Preview reads are never larger than their points
@@ -21,21 +23,30 @@ const BYTES: u64 = 1 << 30;
 pub struct Unpacked {
     points: ImageSurface,
     photo: Photo,
+    /// What it says about itself.
+    pub facts: Facts,
 }
 
 impl Unpacked {
     /// Unpack the picture in this file. GTK reads PNG, JPEG and TIFF by itself, inside of this
-    /// process; for any other kind it would start a program, so none gets this far.
+    /// process. For any other kind it would start a program, so none gets that far.
     pub fn open(file: File) -> Result<Self, Trouble> {
         let mut bytes = Vec::new();
         file.take(BYTES).read_to_end(&mut bytes).map_err(|_| Trouble::Broken)?;
+        let kind = photo::kind(&bytes);
+        if photo::is_heif(&bytes) {
+            let (points, photo, about) = heif::unpack(&bytes)?;
+            let facts = facts::of_picture(kind, photo, about);
+            return Ok(Self { points, photo, facts });
+        }
         let photo = photo::read(&bytes).ok_or(Trouble::Broken)?;
         if photo.is_too_large() {
             return Err(Trouble::Large);
         }
+        let facts = facts::of_picture(kind, photo, photo::about(&bytes));
         let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).map_err(|_| Trouble::Broken)?;
         let points = unpack(&texture).map_err(|_| Trouble::Large)?;
-        Ok(Self { points, photo })
+        Ok(Self { points, photo, facts })
     }
 
     /// The size of its page.

@@ -8,13 +8,16 @@
 mod drawing;
 mod imp;
 mod letters;
+mod links;
+mod paper;
 
 use std::fs::File;
 use std::thread;
 
 use beonux_common::handover::words::{Picture, Piece};
 use beonux_common::handover::{Event, Held};
-use beonux_preview_core::ask::{COUNT, Look, PAGES, SIZES, TEXT, TROUBLE, Trouble, read_sizes};
+use beonux_preview_core::ask::{ABOUT, COUNT, LINKS, Look, PAGES, PAPER, SIZES, TEXT, TROUBLE, Trouble, read_sizes};
+use beonux_preview_core::info::{self, Fact};
 use beonux_preview_core::sight::{Sight, Zoom};
 use beonux_preview_core::view::{PLAIN, Part, Size};
 use gtk::prelude::*;
@@ -35,6 +38,10 @@ pub enum News {
     Moved,
     /// The search has its first place.
     Found,
+    /// A link was pressed that leads out of the file, or one was pointed at.
+    Link,
+    /// The PDF for the printer is there, or there was no room for it.
+    Paper(bool),
     /// The file is not shown.
     Trouble(Trouble),
 }
@@ -109,6 +116,10 @@ impl Sheet {
         own.search.take();
         own.chosen.take();
         own.lettered.set(false);
+        own.facts.take();
+        own.links.take();
+        own.pointed.take();
+        own.paper.take();
         self.queue_draw();
     }
 
@@ -127,6 +138,9 @@ impl Sheet {
             Some(Event::Piece(held, page)) => match held.piece() {
                 Piece::Bytes(bytes) if bytes.about == SIZES => self.take_sizes(&held),
                 Piece::Bytes(bytes) if bytes.about == TEXT => self.take_letters(&held),
+                Piece::Bytes(bytes) if bytes.about == ABOUT => self.take_facts(&held),
+                Piece::Bytes(bytes) if bytes.about == LINKS => self.take_links(&held),
+                Piece::Bytes(bytes) if bytes.about == PAPER => self.take_paper(&held),
                 Piece::Picture(picture) => self.take_part(&held, picture, page),
                 _ => {}
             },
@@ -138,6 +152,21 @@ impl Sheet {
     fn fail(&self, trouble: Trouble) {
         self.close();
         self.tell(News::Trouble(trouble));
+    }
+
+    fn take_facts(&self, held: &Held) {
+        let mut bytes = vec![0; held.bytes()];
+        held.copy(&mut bytes);
+        match info::read(&bytes) {
+            Some(facts) => drop(self.imp().facts.replace(facts)),
+            None => self.fail(Trouble::Broken),
+        }
+    }
+
+    /// What the file says about itself.
+    #[must_use]
+    pub fn facts(&self) -> Vec<(Fact, String)> {
+        self.imp().facts.borrow().clone()
     }
 
     /// The sizes come in pieces. After the last one the file is shown.
@@ -196,7 +225,7 @@ impl Sheet {
     /// one is still to come there is nothing to do.
     fn ask(&self) {
         let own = self.imp();
-        if own.waiting.get() > 0 || own.letters.get().is_some() {
+        if own.waiting.get() > 0 || own.letters.get().is_some() || self.printing().is_some() {
             return;
         }
         let wish = own.sight.borrow().as_ref().map(|sight| (sight.look(), sight.parts()));

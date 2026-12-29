@@ -4,13 +4,13 @@
 
 Look at pictures and PDF files, in Beonux and on other Linux desktops.
 
-**In preparation.** The window opens PNG, JPEG and TIFF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. It finds words in the whole file and copies letters from a page. Links, printing and what a file says about itself are still missing, and no Beonux image has the app yet. [The design](docs/DESIGN.md) lists the steps.
+**In preparation.** The window opens PNG, JPEG, TIFF, HEIC and AVIF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. It finds words in the whole file and copies letters from a page. It shows what a file says about itself, prints through the desktop, and asks before it opens a link, with the whole address. No Beonux image has the app yet. [The design](docs/DESIGN.md) lists the steps.
 
 It will not change files, fill in forms or run what is inside a PDF.
 
 ## Checks
 
-`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev` and `libgtk-4-dev`. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture and to what window and reader say to each other. On an Apple computer, 29 December 2026, laying out 10,000 pages took 22 microseconds, and finding what is seen after a scroll took 56 ns.
+`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other. On an Apple computer, 29 December 2026, laying out 10,000 pages took 22 microseconds, and finding what is seen after a scroll took 56 ns.
 
 `make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
 

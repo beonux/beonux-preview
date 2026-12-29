@@ -119,16 +119,20 @@ impl Sheet {
     pub fn release(&self, finger: bool, times: i32, at: (f64, f64)) {
         if times == 2 {
             self.pick(Pick::Word, at);
-        } else if finger && !self.imp().resting.get() {
+            return;
+        }
+        if finger && !self.imp().resting.get() {
             self.pick(Pick::Begin, at);
+        }
+        if times == 1 && self.chosen().is_none() {
+            self.follow(at);
         }
     }
 
     /// Point at letters, at a place of the widget.
-    fn pick(&self, pick: Pick, (x, y): (f64, f64)) {
+    fn pick(&self, pick: Pick, at: (f64, f64)) {
         let own = self.imp();
-        let scale = self.scale();
-        let at = [x, y].map(|side| (side * scale) as u32);
+        let at = self.dots(at);
         let under = own.sight.borrow().as_ref().and_then(|sight| sight.under(at));
         let Some((page, point)) = under else { return };
         let before = own.chosen.get();
@@ -188,7 +192,7 @@ impl Sheet {
         Some(words).filter(|words| !words.is_empty())
     }
 
-    fn with_text<T>(&self, page: usize, with: impl FnOnce(&Text) -> T) -> Option<T> {
+    pub(super) fn with_text<T>(&self, page: usize, with: impl FnOnce(&Text) -> T) -> Option<T> {
         let texts = self.imp().texts.borrow();
         texts
             .iter()
@@ -210,6 +214,11 @@ impl Sheet {
         own.texts
             .borrow_mut()
             .retain(|(page, _)| seen.contains(page) || chosen == Some(*page));
+        let letters = own.texts.borrow();
+        own.links
+            .borrow_mut()
+            .retain(|(page, _)| letters.iter().any(|(number, _)| number == page));
+        drop(letters);
         let missing = seen.into_iter().find(|&page| self.with_text(page, |_| ()).is_none());
         missing.or_else(|| self.search_what_is_here())
     }
@@ -283,6 +292,7 @@ impl Sheet {
             .collect();
         let chosen = own.chosen.get().filter(|chosen| chosen.page == page);
         let chosen = chosen.and_then(|chosen| self.with_text(page, |text| text.marks(chosen.range())));
+        marks.extend(self.pointed(page).map(|mark| (mark, colour(CHOSEN))));
         marks.extend(chosen.into_iter().flatten().map(|mark| (mark, colour(CHOSEN))));
         marks
     }

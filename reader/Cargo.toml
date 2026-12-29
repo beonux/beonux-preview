@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
 beonux-preview-core = { path = "../core" }
-cairo = { package = "cairo-rs", version = "0.22" }
+cairo = { package = "cairo-rs", version = "0.22", features = ["pdf"] }
 gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_6"] }
 poppler = { package = "poppler-rs", version = "0.26", features = ["v21_12"] }
 

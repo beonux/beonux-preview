@@ -13,7 +13,7 @@ beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "1ad384
 beonux-look = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
 beonux-preview-core = { path = "../core" }
 beonux-texts = { git = "https://github.com/beonux/beonux-common", rev = "1ad3841" }
-gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_12"] }
+gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_14"] }
 
 [lints]
 workspace = true

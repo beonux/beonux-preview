@@ -54,6 +54,12 @@ fn camera(number: u32) -> Vec<u8> {
     [b"Exif\0\0", &tags(true, &[(STANDS, 3, number)])[..]].concat()
 }
 
+#[test]
+fn a_picture_has_the_name_of_its_kind() {
+    let names = [PNG, JPEG, TIFF[0], TIFF[1]].map(kind);
+    assert_eq!(names, ["PNG", "JPEG", "TIFF", "TIFF"]);
+}
+
 fn upright(width: u32, height: u32) -> Option<Photo> {
     Some(Photo {
         width,
@@ -91,6 +97,24 @@ fn a_picture_is_known_by_its_first_bytes() {
             .all(|file| !is_photo(file))
     );
     assert_eq!(read(b"GIF89a"), None);
+}
+
+#[test]
+fn a_photo_of_a_phone_is_known_by_its_name_inside() {
+    let named = |name: &str| [b"\0\0\0\x24ftyp", name.as_bytes()].concat();
+    for (name, wanted) in [("heic", "HEIC"), ("heix", "HEIC"), ("mif1", "HEIF"), ("avif", "AVIF")] {
+        let file = named(name);
+        assert!(is_heif(&file) && is_photo(&file), "{name}");
+        assert_eq!(kind(&file), wanted);
+        assert!(!is_heif(&file[..11]), "{name}, cut");
+    }
+    // A film begins in the same way, and a row of pictures is a film too.
+    for name in ["isom", "mp42", "hevc", "avis", "HEIC"] {
+        assert!(!is_photo(&named(name)), "{name}");
+    }
+    assert!(!is_heif(b"\0\0\0\x24moovheic"));
+    assert_eq!(Photo::upright(4, 3), upright(4, 3));
+    assert_eq!([Photo::upright(0, 3), Photo::upright(4, 0)], [None, None]);
 }
 
 #[test]

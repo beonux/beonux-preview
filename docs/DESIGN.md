@@ -22,7 +22,7 @@ This page says what will be built. The steps at the end say what exists.
 flowchart TB
     FILE["<b>The file</b><br/>opened once, only to read"]:::storage
     WINDOW["<b>Window</b><br/>GTK 4, pages, controls"]:::ingress
-    READER["<b>Reader</b><br/>poppler or GTK, locked in"]:::security
+    READER["<b>Reader</b><br/>poppler, GTK or libheif, locked in"]:::security
     FILE --> WINDOW
     WINDOW -->|"open file, which parts at which size"| READER
     READER -->|"how many pages, their sizes, finished parts"| WINDOW
@@ -63,13 +63,17 @@ A picture is unpacked once, as a whole, with four bytes for each point. `core/sr
 
 A password goes to the reader through a pipe, never as a word on the command line, where other programs could read it. A file that is locked ends its reader, and the window starts a new one with the password.
 
-A PDF can hold programs, links, forms and other files. The reader draws the page and nothing else. A link opens only when a person presses it, through the desktop, after the window has shown where it leads.
+A PDF can hold programs, links, forms and other files. The reader draws the page and nothing else. It hands over the links of a page together with its letters. The window shows a link to a website or a mail address with its whole address and with the name of the computer that it leads to, and opens it only after a yes. Links to files and programs are left out by the reader and refused by the window again.
+
+For a printer the reader writes a new PDF, page by page. Whatever is hidden in the file stays behind. The window keeps it in a file that only the person can read, gives it to the print window of the desktop and deletes it.
 
 ### The window
 
-The page fills the window. One bar has back and forward, the page, smaller and larger, turn, information, print and share. A choice of letters stays on one page, and a finger chooses only after a rest, as one that moves at once scrolls. Two steps of the size are the golden ratio, and no step jumps over 100 %.
+The page fills the window. One bar has back and forward, the page, smaller and larger, turn, search and information. A choice of letters stays on one page, and a finger chooses only after a rest, as one that moves at once scrolls. Two steps of the size are the golden ratio, and no step jumps over 100 %.
 
-Information shows what the file says about itself: name, kind, size, day, camera and place of a photo, title and author of a PDF.
+Information shows what the file says about itself: name, kind, size, day, camera and place of a photo, title and author of a PDF. The panel also has the buttons to print and to open the file with another app. The desktop has no window for sharing that apps can ask for, so that one is the way to pass a file on.
+
+A window that closes while the desktop still opens a print or file window for it only hides, and ends when the desktop has answered. GTK 4.24 crashed when it went at once.
 
 ## What it does not do in 0.0.1
 
@@ -92,7 +96,7 @@ Each limit becomes a check. Memory is still an aim. Measured on 29 December 2026
 
 Approved by name on 29 December 2026 (D139 in beonux-core): the crates `gtk4` and `poppler-rs`, and in the image `poppler-glib`. Shared parts come from [beonux-common](https://github.com/beonux/beonux-common).
 
-GTK reads PNG, JPEG and TIFF by itself, inside of the locked process. For any other kind it starts a program, which the lock forbids, so the first bytes of a file decide before GTK sees it. Which other pictures the packages of the image can read, HEIC from phones above all, is being looked at. A kind of picture that needs a new package waits for the owner.
+GTK reads PNG, JPEG and TIFF by itself, inside of the locked process. For any other kind it starts a program, which the lock forbids, so the first bytes of a file decide before GTK sees it. HEIC and AVIF go to libheif instead, which the image has already for other programs; the owner approved it for Preview on 29 December 2026. The locked process loads it when such a file is opened, so that no other file pays for it. The colours of a photo are taken as those of a normal screen (sRGB): the wider colours of newer phones look a little paler. The tests read AVIF, whose decoder the test computers have. HEIC itself is tried on the image, which has the decoder for it. A kind of picture that needs a new package waits for the owner.
 
 ## Test files
 
@@ -105,6 +109,6 @@ Each step ends with tests of every line, benchmarks and the proofs that belong t
 1. Where pages lie and what is seen. Done.
 2. The words between window and reader, over the hand-over of beonux-common. Done.
 3. The reader for PDF, with passwords and letters, and for pictures. Done.
-4. The window with its bar, in light and dark, in English and French. Done, but for information, print and share, which come with step 5.
-5. Search and copying text are done. Information, share, print and links are not.
+4. The window with its bar, in light and dark, in English and French. Done.
+5. Search, copying text, information, links, printing and opening with another app. Done.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

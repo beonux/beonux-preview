@@ -6,6 +6,8 @@ use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 
 use beonux_preview_core::ask::Look;
+use beonux_preview_core::info::Fact;
+use beonux_preview_core::link::Link;
 use beonux_preview_core::search::Search;
 use beonux_preview_core::sight::{Sight, Zoom};
 use beonux_preview_core::text::Text;
@@ -15,6 +17,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 
 use super::letters::Chosen;
+use super::paper::Paper;
 use super::{News, Shown, drawing};
 use crate::book::Book;
 
@@ -55,6 +58,14 @@ pub struct Sheet {
     pub(super) chosen: Cell<Option<Chosen>>,
     /// A finger rested, and chooses letters until it is lifted.
     pub(super) resting: Cell<bool>,
+    /// What the file says about itself.
+    pub(super) facts: RefCell<Vec<(Fact, String)>>,
+    /// The links of the pages whose letters are here.
+    pub(super) links: RefCell<Vec<(usize, Vec<Link>)>>,
+    /// The link that was pressed, and its page.
+    pub(super) pointed: RefCell<Option<(usize, Link)>>,
+    /// A PDF for a printer is being written.
+    pub(super) paper: RefCell<Option<Paper>>,
 }
 
 #[glib::object_subclass]
@@ -220,7 +231,11 @@ impl Sheet {
         let at = std::rc::Rc::new(Cell::new(None));
         let pointer = gtk::EventControllerMotion::new();
         let place = std::rc::Rc::clone(&at);
-        pointer.connect_motion(move |_, x, y| place.set(Some((x, y))));
+        let over = sheet.clone();
+        pointer.connect_motion(move |_, x, y| {
+            place.set(Some((x, y)));
+            over.upgrade().iter().for_each(|sheet| sheet.hover((x, y)));
+        });
         wheel.connect_scroll(move |wheel, _, turned| {
             let held = wheel.current_event_state().contains(gdk::ModifierType::CONTROL_MASK);
             let sheet = sheet.upgrade();

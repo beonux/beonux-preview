@@ -12,3 +12,9 @@ entry > text > placeholder, entry > image { color: var(--bx-quiet); opacity: 1; 
 /* GTK draws a blue line of its own around the text inside. */
 entry:focus-within { border-color: var(--bx-accent); outline: 2px solid var(--bx-accent); outline-offset: 0; }
 entry > text { outline: none; box-shadow: none; }
+.card {
+  margin: 21px; padding: 21px; background: var(--bx-card); border: 1px solid var(--bx-edge); border-radius: 13px;
+}
+.about { min-width: 233px; }
+.address { color: var(--bx-quiet); }
+.card button { min-width: 89px; }

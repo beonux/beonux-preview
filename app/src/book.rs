@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 
 use beonux_common::handover::{Handover, Remote, Window, hand};
-use beonux_preview_core::ask::{DRAW, LETTERS, LOOK, Look, PASSWORD, WHERE, write_part};
+use beonux_preview_core::ask::{DRAW, LETTERS, LOOK, Look, PASSWORD, PRINT, WHERE, write_part};
 use beonux_preview_core::view::Part;
 
 /// Places in the shared memory: one is drawn while another is copied out.
@@ -71,6 +71,15 @@ impl Book {
     /// When the reader has stopped.
     pub fn ask_letters(&self, page: usize) -> Result<()> {
         self.remote.note(LETTERS, page as u64)
+    }
+
+    /// Ask for a PDF of everything, for a printer.
+    ///
+    /// # Errors
+    ///
+    /// When the reader has stopped.
+    pub fn print(&self) -> Result<()> {
+        self.remote.note(PRINT, 0)
     }
 }
 

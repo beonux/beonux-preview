@@ -157,3 +157,19 @@ fn a_place_is_brought_to_the_golden_section_and_then_stays() {
     sight.reveal(20, area);
     assert_eq!(sight.frame(), before, "there is no such page");
 }
+
+#[test]
+fn beside_a_page_there_is_nothing_to_press() {
+    let mut sight = letters(2);
+    sight.zoom(Zoom::Page, 0, 0);
+    let page = sight.lies(0, Area::new([0, 0, 61_200, 79_200])).unwrap();
+    let corner = sight.corner().map(|side| side as u32);
+    let [left, top] = [page[0] as u32 + corner[0], page[1] as u32 + corner[1]];
+    let [right, below] = [page[2] as u32 + corner[0], page[3] as u32 + corner[1]];
+    assert_eq!(sight.on([left, top]), Some((0, [0, 0])));
+    assert!(sight.on([right - 1, below - 1]).is_some());
+    for beside in [[left - 1, top], [right, top], [left, below]] {
+        assert_eq!(sight.on(beside), None, "{beside:?}");
+        assert!(sight.under(beside).is_some());
+    }
+}

@@ -5,11 +5,19 @@
 //! file and the three ends of a hand-over. It ends when the window does.
 
 #[cfg(target_os = "linux")]
+mod facts;
+#[cfg(target_os = "linux")]
+mod heif;
+#[cfg(target_os = "linux")]
+mod links;
+#[cfg(target_os = "linux")]
 mod page;
 #[cfg(target_os = "linux")]
 mod picture;
 #[cfg(target_os = "linux")]
 mod places;
+#[cfg(target_os = "linux")]
+mod print;
 #[cfg(target_os = "linux")]
 mod serve;
 

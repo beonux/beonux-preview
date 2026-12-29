@@ -3,9 +3,12 @@
 
 #![forbid(unsafe_code)]
 
+mod about;
 mod bar;
 mod book;
+mod card;
 mod find;
+mod paper;
 pub mod sheet;
 mod start;
 mod window;

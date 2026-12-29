@@ -36,6 +36,9 @@ dependencies = [
 [[package]]
 name = "beonux-preview-core"
 version = "0.0.1"
+dependencies = [
+ "beonux-common",
+]
 
 [[package]]
 name = "beonux-preview-reader"

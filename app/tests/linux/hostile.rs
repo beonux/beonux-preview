@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use beonux_common::handover::words::{Bytes, Order, Picture, Piece, Points};
 use beonux_common::handover::{Reader, received};
-use beonux_preview_core::ask::{COUNT, DRAW, LETTERS, SIZES, TEXT, write_head, write_sizes};
+use beonux_preview_core::ask::{ABOUT, COUNT, DRAW, LETTERS, LINKS, PAPER, SIZES, TEXT, write_head, write_sizes};
 use beonux_preview_core::view::Size;
 
 /// It ends at once.
@@ -20,6 +20,10 @@ pub const TOO_MANY: &str = "many";
 pub const WRONG_PART: &str = "part";
 /// It hands over the letters of a page that nobody asked for.
 pub const WRONG_LETTERS: &str = "text";
+/// It hands over the links of a page that nobody asked for.
+pub const WRONG_LINKS: &str = "link";
+/// What it says about the file cannot be read, and it sends paper that nobody wants.
+pub const WRONG_FACTS: &str = "fact";
 /// It says nothing and never ends.
 pub const SILENT: &str = "none";
 
@@ -42,7 +46,13 @@ pub fn main() {
             send(&reader, SIZES, &write_sizes(&[page; 2]));
             thread::sleep(Duration::from_secs(60));
         }
-        WRONG_PART | WRONG_LETTERS => {
+        WRONG_FACTS => {
+            thread::spawn(move || while orders.hear().is_ok() {});
+            send(&reader, PAPER, &write_head(0, true));
+            send(&reader, ABOUT, &[7]);
+            thread::sleep(Duration::from_secs(60));
+        }
+        WRONG_PART | WRONG_LETTERS | WRONG_LINKS => {
             reader.note(0, COUNT, 1).unwrap();
             send(&reader, SIZES, &write_sizes(&[Size::new(60_000, 80_000)]));
             let mut turn = 0;
@@ -51,6 +61,9 @@ pub fn main() {
                     Order::Turn(new) => turn = new,
                     Order::Note { about: DRAW, .. } if word == WRONG_PART => draw(&reader, turn, [3, 3]),
                     Order::Note { about: DRAW, value } => draw(&reader, turn, [(value >> 32) as u32, value as u32]),
+                    Order::Note { about: LETTERS, .. } if word == WRONG_LINKS => {
+                        send_in(&reader, turn, LINKS, &7_u64.to_le_bytes());
+                    }
                     Order::Note { about: LETTERS, .. } => {
                         // The right page with more to come, and then another one.
                         send_in(&reader, turn, TEXT, &write_head(0, true));

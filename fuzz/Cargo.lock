@@ -9,8 +9,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
+name = "beonux-common"
+version = "0.0.1"
+source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
+
+[[package]]
 name = "beonux-preview-core"
 version = "0.0.1"
+dependencies = [
+ "beonux-common",
+]
 
 [[package]]
 name = "beonux-preview-fuzz"

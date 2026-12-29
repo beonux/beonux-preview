@@ -13,22 +13,28 @@ use beonux_common::handover::words::{Bytes, Order, Picture, Piece, Points};
 use beonux_common::handover::{Orders, Reader, received};
 use beonux_common::lock::{Rules, lock};
 use beonux_preview_core::ask::{
-    COUNT, DRAW, EACH, HEAD, LETTERS, LOOK, Look, PAGES, PASSWORD, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_part,
-    write_head, write_sizes,
+    ABOUT, COUNT, DRAW, EACH, HEAD, LETTERS, LINKS, LOOK, Look, PAGES, PAPER, PASSWORD, PRINT, SIZES, TEXT, TROUBLE,
+    Trouble, WHERE, read_part, write_head, write_sizes,
 };
 use beonux_preview_core::photo::is_photo;
-use beonux_preview_core::text;
 use beonux_preview_core::view::{Part, Size};
+use beonux_preview_core::{info, link, text};
 use poppler::Document;
 
+use crate::facts::{self, Facts};
+use crate::links::links;
 use crate::page::{self, Leaf};
 use crate::picture::Unpacked;
+use crate::print::print;
 
 /// What poppler and its fonts read. The person's own folders are not among them.
 const SYSTEM: &[&str] = &["/usr/lib", "/usr/share", "/etc/fonts", "/var/cache/fontconfig"];
 
 /// The colours of a screen (sRGB), with the full range.
 const COLOURS: [u8; 4] = [1, 13, 2, 1];
+
+/// The most bytes of a PDF for a printer in one piece.
+const PIECE: usize = 1 << 20;
 
 /// What to do, in the turn it belongs to.
 struct Wish {
@@ -41,6 +47,8 @@ enum What {
     Draw(Look, Part),
     /// Hand over the letters of a page.
     Letters(usize),
+    /// Write a PDF of everything.
+    Print,
 }
 
 /// Lock this process in, open the file and draw until the window is gone.
@@ -112,6 +120,7 @@ fn listen(mut orders: Orders, tell: &Sender<Wish>) {
             Order::Note { about: LETTERS, value } if value < PAGES as u64 => {
                 wish(tell, turn, What::Letters(value as usize));
             }
+            Order::Note { about: PRINT, .. } => wish(tell, turn, What::Print),
             // A place that is free again, or a note that this reader does not know.
             _ => {}
         }
@@ -137,6 +146,27 @@ impl Content {
         }
     }
 
+    fn facts(&self) -> Facts {
+        match self {
+            Self::Pdf(document) => facts::of_pdf(document),
+            Self::Picture(picture) => picture.facts.clone(),
+        }
+    }
+
+    /// The links of a page as bytes. Far more than a page has would find no room, and go.
+    fn links(&self, number: usize, room: usize) -> Vec<u8> {
+        let links = match self {
+            Self::Pdf(document) => document.page(number as i32).map(|page| links(document, &page)),
+            Self::Picture(_) => None,
+        };
+        let bytes = link::write(number, &links.unwrap_or_default());
+        if bytes.len() > room {
+            link::write(number, &[])
+        } else {
+            bytes
+        }
+    }
+
     /// A page, if it can be read.
     fn page(&self, number: usize) -> Option<Leaf<'_>> {
         match self {
@@ -148,7 +178,7 @@ impl Content {
 
 /// Open the file. Its first bytes say what it is, never its name.
 fn open(file: &OwnedFd, password: Option<&str>) -> std::result::Result<Content, Trouble> {
-    let mut start = [0; 8];
+    let mut start = [0; 12];
     let again = File::from(file.try_clone().map_err(|_| Trouble::Broken)?);
     // A file that is shorter leaves zeros, which begin no picture.
     let _ = again.read_at(&mut start, 0);
@@ -205,11 +235,16 @@ struct Shown<'a> {
 impl Shown<'_> {
     /// Say how large the pages are, then do what is asked for.
     fn all(&self, wishes: &Receiver<Wish>) -> Result<()> {
+        self.bytes(0, ABOUT, &info::write(&self.content.facts()))?;
         self.sizes()?;
         for wish in wishes {
             match wish.what {
                 What::Draw(look, part) => self.draw(wish.turn, look, part)?,
-                What::Letters(page) => self.letters(wish.turn, page)?,
+                What::Letters(page) => {
+                    self.bytes(wish.turn, LINKS, &self.content.links(page, self.size))?;
+                    self.letters(wish.turn, page)?;
+                }
+                What::Print => self.print(wish.turn)?,
             }
         }
         Ok(())
@@ -251,6 +286,23 @@ impl Shown<'_> {
             if !self.bytes(turn, TEXT, &bytes)? {
                 break;
             }
+        }
+        Ok(())
+    }
+
+    /// Hand over a PDF of every page, in pieces. The last one says that nothing follows.
+    fn print(&self, turn: u32) -> Result<()> {
+        let count = self.content.count();
+        let each = PIECE.min(self.size - HEAD);
+        let mut wanted = true;
+        print((0..count).map(|number| self.content.page(number)), |page, bytes| {
+            for some in bytes.chunks(each) {
+                wanted = wanted && self.bytes(turn, PAPER, &[&write_head(page, true)[..], some].concat())?;
+            }
+            Ok(wanted)
+        })?;
+        if wanted {
+            self.bytes(turn, PAPER, &write_head(count - 1, false))?;
         }
         Ok(())
     }

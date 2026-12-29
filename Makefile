@@ -1,4 +1,16 @@
-.PHONY: check window test bench fuzz coverage lean
+.PHONY: check window test bench fuzz coverage lean app install
+
+DESTDIR ?=
+PREFIX ?= /usr
+
+app:
+	@cargo build --release --locked -p beonux-preview -p beonux-preview-reader
+
+# The window looks for the reader in libexec.
+install: app
+	@install -Dm0755 target/release/beonux-preview "$(DESTDIR)$(PREFIX)/bin/beonux-preview"
+	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
+	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 
 # The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
 check:
@@ -23,7 +35,7 @@ bench:
 
 # Random bytes for the head of a picture and for what window and reader say. Needs cargo-fuzz and nightly Rust.
 fuzz:
-	@for target in numbers photo; do \
+	@for target in numbers photo said; do \
 		cargo +nightly fuzz run $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
 	done
 

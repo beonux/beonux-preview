@@ -19,27 +19,31 @@ mod linux {
     use beonux_common::handover::words::Piece;
     use beonux_common::handover::{Event, Handover, Held, Window, hand};
     use beonux_preview_core::ask::{
-        COUNT, DRAW, EACH, LETTERS, LOOK, Look, PARTS, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_head, read_sizes,
-        write_part,
+        ABOUT, COUNT, DRAW, EACH, LETTERS, LINKS, LOOK, Look, PARTS, SIZES, TEXT, TROUBLE, Trouble, WHERE, read_head,
+        read_sizes, write_part,
     };
+    use beonux_preview_core::info::{self, Fact};
+    use beonux_preview_core::link::{self, Link};
     use beonux_preview_core::text::{self, Text};
     use beonux_preview_core::view::{Part, Size};
 
     mod damaged;
+    mod letters;
     mod pictures;
+    mod said;
 
     const PLACES: u8 = 3;
     const PLACE: usize = 400 * 400 * 4;
 
     pub fn main() {
-        let tries: [(&str, fn()); 20] = [
+        let tries: [(&str, fn()); 25] = [
             ("the sizes of all pages come first", sizes),
             ("a part has the colours of the page", colours),
             ("a turned page has its corner elsewhere", turned),
             ("words are drawn with a font of the system", words),
-            ("letters come with their places", letters),
-            ("letters of a turned page lie on their ink", turned_letters),
-            ("many letters come in several pieces", many_letters),
+            ("letters come with their places", letters::places),
+            ("letters of a turned page lie on their ink", letters::turned),
+            ("many letters come in several pieces", letters::many),
             ("old wishes are not drawn", old_wishes),
             ("many sizes come in several pieces", many_pages),
             ("a file that is no PDF is told", broken),
@@ -51,6 +55,14 @@ mod linux {
             ("a photo stands upright however the camera was held", pictures::upright),
             ("a clear picture lies on white paper", pictures::on_paper),
             ("a picture that is too large or damaged is told", pictures::refused),
+            ("a PDF says who made it and when", said::by_a_pdf),
+            ("a photo says its camera and its place", said::by_a_photo),
+            ("links lie on the page and lead where it says", said::links),
+            (
+                "too many links find no room, and the letters come",
+                said::too_many_links,
+            ),
+            ("a PDF for the printer has every page and no secret", said::printed),
             ("a reader that is not started by the window says why", alone),
             ("a cut or changed file never hangs the window", damaged::never_hangs),
         ];
@@ -83,6 +95,11 @@ mod linux {
             kids += &format!("{} 0 R ", objects.len());
         }
         objects[1] = format!("<</Type/Pages/Kids[{kids}]/Count {}>>", pages.len());
+        file_of(&objects, "")
+    }
+
+    /// A PDF with these objects, the first of which is its catalogue.
+    fn file_of(objects: &[String], more: &str) -> Vec<u8> {
         let mut file = b"%PDF-1.4\n".to_vec();
         let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
         for (number, object) in objects.iter().enumerate() {
@@ -93,7 +110,7 @@ mod linux {
         let size = objects.len() + 1;
         write!(
             file,
-            "{table}trailer<</Size {size}/Root 1 0 R>>\nstartxref\n{start}\n%%EOF\n"
+            "{table}trailer<</Size {size}/Root 1 0 R{more}>>\nstartxref\n{start}\n%%EOF\n"
         )
         .unwrap();
         file
@@ -102,6 +119,9 @@ mod linux {
     struct Opened {
         window: Window,
         child: Child,
+        facts: Vec<(Fact, String)>,
+        links: Vec<Link>,
+        count: usize,
     }
 
     impl Drop for Opened {
@@ -143,7 +163,13 @@ mod linux {
         let all: Vec<OwnedFd> = [file.into(), read.into()].into_iter().chain(files).collect();
         hand(&mut command, all);
         let child = command.spawn().unwrap();
-        Opened { window, child }
+        Opened {
+            window,
+            child,
+            facts: Vec::new(),
+            links: Vec::new(),
+            count: 0,
+        }
     }
 
     impl Opened {
@@ -158,9 +184,14 @@ mod linux {
                         let Piece::Bytes(bytes) = held.piece() else {
                             panic!("not bytes")
                         };
+                        if bytes.about == ABOUT {
+                            self.facts = info::read(&content(&held)).unwrap();
+                            continue;
+                        }
                         assert_eq!(bytes.about, SIZES);
                         assert!(read_sizes(&content(&held), count, &mut sizes));
                         if sizes.len() == count {
+                            self.count = count;
                             return Ok(sizes);
                         }
                     }
@@ -184,18 +215,33 @@ mod linux {
         fn text(&mut self, page: usize) -> Text {
             self.window.remote().note(LETTERS, page as u64).unwrap();
             let mut text = Text::default();
+            let (about, bytes) = self.bytes();
+            assert_eq!(about, LINKS);
+            if page < self.count {
+                let (of, links) = link::read(&bytes, self.count).unwrap();
+                assert_eq!(of, page);
+                self.links = links;
+            }
             loop {
-                let Event::Piece(held, 0) = self.window.hear().unwrap() else {
-                    panic!("no letters")
-                };
-                assert!(matches!(held.piece(), Piece::Bytes(bytes) if bytes.about == TEXT));
-                let bytes = content(&held);
+                let (about, bytes) = self.bytes();
+                assert_eq!(about, TEXT);
                 let (of, more, letters) = read_head(&bytes).unwrap();
                 assert!(of == page && text.read(letters));
                 if !more {
                     return text;
                 }
             }
+        }
+
+        /// What the next piece is about, and its bytes.
+        fn bytes(&mut self) -> (u8, Vec<u8>) {
+            let Event::Piece(held, 0) = self.window.hear().unwrap() else {
+                panic!("no bytes")
+            };
+            let Piece::Bytes(bytes) = held.piece() else {
+                panic!("not bytes")
+            };
+            (bytes.about, content(&held))
         }
 
         fn picture(&mut self) -> (u64, Held) {
@@ -367,91 +413,6 @@ mod linux {
             opened.ask(PLAIN, &[]);
             assert_eq!(opened.text(0).copy(0..99), "Locked page");
         }
-    }
-
-    /// Search and copying build on the place of each letter.
-    fn letters() {
-        let file = drawn(&[(400, 100); 2], |_, _| {
-            "BT /F 20 Tf 20 70 Td (Beonux) Tj 0 -40 Td (Preview) Tj ET".to_owned()
-        });
-        let mut opened = open(&file);
-        opened.sizes().unwrap();
-        opened.ask(PLAIN, &[]);
-        let text = opened.text(1);
-        assert_eq!(text.copy(0..99), "Beonux\nPreview");
-        // The first line stands 70 from the lower end, 30 from the top.
-        let marks = text.marks(text.find("beonux preview").remove(0));
-        let [first, second] = marks[..] else {
-            panic!("{marks:?}")
-        };
-        for (mark, line) in [(first, 3_000), (second, 7_000)] {
-            assert_eq!(mark.left, 2_000);
-            assert!((mark.top..=mark.bottom).contains(&(line - 500)), "{mark:?}");
-            assert!((1_000..3_000).contains(&(mark.bottom - mark.top)), "{mark:?}");
-            assert!((7_000..11_000).contains(&mark.right), "{mark:?}");
-        }
-        // A page that is only drawn has none.
-        let mut drawing = open(&pdf(&[(100, 100)]));
-        drawing.sizes().unwrap();
-        drawing.ask(PLAIN, &[]);
-        assert_eq!(drawing.text(0).count(), 0);
-    }
-
-    /// The marks lie over the ink also when the file itself turns the page.
-    fn turned_letters() {
-        let file = drawn(&[(400, 100)], |_, _| "BT /F 40 Tf 20 30 Td (IIIIII) Tj ET".to_owned());
-        let file = String::from_utf8(file)
-            .unwrap()
-            .replace("/MediaBox", "/Rotate 90/MediaBox");
-        let mut opened = open(file.as_bytes());
-        let size = opened.sizes().unwrap()[0];
-        assert_eq!(size, Size::new(10_000, 40_000));
-        opened.ask(PLAIN, &[]);
-        let marks: Vec<_> = opened.text(0).marks(0..6);
-        opened.ask(PLAIN, &[part(0, 0, 0, 100, 400)]);
-        let (_, held) = opened.picture();
-        let bytes = content(&held);
-        let (mut ink, mut under) = (0, 0);
-        for (number, _) in bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .enumerate()
-            .filter(|(_, point)| point[0] < 64)
-        {
-            let (across, down) = ((number % 100) as u32 * 100, (number / 100) as u32 * 100);
-            ink += 1;
-            under +=
-                usize::from(marks.iter().any(|mark| {
-                    (mark.left..=mark.right).contains(&across) && (mark.top..=mark.bottom).contains(&down)
-                }));
-        }
-        assert!(ink > 100 && under == ink, "{under} of {ink}: {marks:?}");
-    }
-
-    /// A page with more letters than one place holds, and one that is not there.
-    fn many_letters() {
-        let file = drawn(&[(5_000, 5_000)], |_, _| {
-            let line = "0 -9 Td (The quick brown fox jumps over the lazy dog and runs away again) Tj ";
-            format!("BT /F 8 Tf 20 4900 Td {} ET", line.repeat(540))
-        });
-        let mut opened = open(&file);
-        opened.sizes().unwrap();
-        opened.ask(PLAIN, &[]);
-        let text = opened.text(0);
-        assert!(
-            text.count() > PLACE / text::EACH,
-            "{} letters are too few",
-            text.count()
-        );
-        assert_eq!(text.find("runs away").len(), 540);
-        // A page that is not there has no letters, and pages may be asked for in any order.
-        assert_eq!(opened.text(7).count(), 0);
-        assert!(opened.text(0).count() > 0);
-        // Someone scrolls away: the rest of the old answer does not come.
-        opened.window.remote().note(LETTERS, 0).unwrap();
-        opened.ask(PLAIN, &[]);
-        assert_eq!(opened.text(7).count(), 0);
     }
 
     fn alone() {
