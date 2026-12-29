@@ -12,6 +12,11 @@ pub const PAGES: usize = 100_000;
 /// The longest side of a part. A window is not larger.
 pub const SIDE: u32 = 16_384;
 
+/// The most parts that a window asks for in one turn. A window sees fewer, as pages are not
+/// smaller than their dots allow. It begins at most one turn for each picture of the screen:
+/// some 250 orders that wait make the hand-over call the reader deaf.
+pub const PARTS: usize = 32;
+
 /// Notes of the window: how large, then for each part where it is and how long its sides are.
 /// The first one comes with a new turn.
 pub const LOOK: u8 = 1;

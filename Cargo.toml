@@ -1,5 +1,7 @@
 [workspace]
-members = ["core"]
+members = ["core", "reader"]
+# The reader needs Linux and poppler. The arithmetic runs anywhere.
+default-members = ["core"]
 resolver = "3"
 
 [workspace.package]

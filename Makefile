@@ -1,5 +1,6 @@
 .PHONY: check test bench coverage lean
 
+# The reader needs Linux and libpoppler-glib-dev. Elsewhere `cargo test` checks the rest.
 check:
 	@cargo fmt --all --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings

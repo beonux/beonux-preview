@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Draws a part of a page into memory of this process.
+
+use beonux_preview_core::ask::Look;
+use beonux_preview_core::view::{Part, Size};
+use cairo::{Context, Format, ImageSurface};
+use poppler::Page;
+
+/// A point is 1/72 inch.
+const POINTS: f64 = 72.0;
+
+/// How large a page is. A number that is none, or below nothing, becomes the least.
+pub fn size(page: &Page) -> Size {
+    let (width, height) = page.size();
+    let hundredths = |side: f64| (side * 100.0).round() as u32;
+    Size::new(hundredths(width), hundredths(height))
+}
+
+/// Draw a part on white paper: blue, green, red and cover for each point, row by row. Without
+/// a page the paper stays white.
+pub fn draw(page: Option<&Page>, look: Look, part: Part) -> Result<ImageSurface, cairo::Error> {
+    let surface = ImageSurface::create(Format::ARgb32, part.width as i32, part.height as i32)?;
+    let paper = Context::new(&surface)?;
+    paper.set_source_rgb(1.0, 1.0, 1.0);
+    paper.paint()?;
+    if let Some(page) = page {
+        paper.translate(-f64::from(part.left), -f64::from(part.top));
+        let scale = f64::from(look.dots) / POINTS;
+        paper.scale(scale, scale);
+        turn(&paper, page.size(), look.quarters);
+        page.render(&paper);
+        paper.status()?;
+    }
+    drop(paper);
+    surface.flush();
+    Ok(surface)
+}
+
+/// Turn the paper to the right, so that its new upper left corner is where the old one was.
+fn turn(paper: &Context, (width, height): (f64, f64), quarters: u8) {
+    let (across, down) = match quarters % 4 {
+        0 => return,
+        1 => (height, 0.0),
+        2 => (width, height),
+        _ => (0.0, width),
+    };
+    paper.translate(across, down);
+    paper.rotate(f64::from(quarters % 4) * std::f64::consts::FRAC_PI_2);
+}

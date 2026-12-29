@@ -4,7 +4,7 @@
 
 Beonux Preview shows one file in one window: a picture or a PDF. It opens a file from Files, from another app or from its own button.
 
-This page says what will be built. The arithmetic of the pages exists. The rest does not.
+This page says what will be built. The arithmetic of the pages and the reader for PDF exist. The rest does not.
 
 ## What must hold
 
@@ -55,7 +55,7 @@ The window starts one reader for each file. It uses the [lock and the hand-over]
 | Read the fonts and the libraries of the system | Start a program |
 | Talk to its window through its own sockets | Use the network, the graphics chip or the desktop |
 
-A part of a page is a picture in the shared memory, with the number of its page in the place of the time. A scroll or another size begins a new turn, so parts that are not wanted any more are neither drawn nor shown.
+A part of a page is a picture in the shared memory, with the number of its page in the place of the time. A scroll or another size begins a new turn, so parts that are not wanted any more are neither drawn nor shown. A page that cannot be read is white paper, so every wish gets an answer.
 
 A PDF can hold programs, links, forms and other files. The reader draws the page and nothing else. A link opens only when a person presses it, through the desktop, after the window has shown where it leads.
 
@@ -97,8 +97,8 @@ All files for the tests are made for this repository and are under `CC0-1.0`: a 
 Each step ends with tests of every line, benchmarks and the proofs that belong to it. The next one starts when it is green.
 
 1. Where pages lie and what is seen. Done.
-2. The words between window and reader, from beonux-common, with fuzzing.
-3. The reader for pictures, then for PDF, with a try for each row of "It may not".
+2. The words between window and reader, over the hand-over of beonux-common. Done.
+3. The reader for PDF: done, without passwords, search and text. Then for pictures.
 4. The window with its bar, in light and dark, in English and French.
 5. Search, copying text, print, links.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

@@ -27,6 +27,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev
       - run: make check
       - run: make bench
       - name: Every line is reached by a test
@@ -37,4 +41,4 @@ jobs:
         run: |
           oldest=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
           rustup toolchain install "$oldest" --profile minimal
-          cargo "+$oldest" test --locked --workspace --target-dir "$RUNNER_TEMP/oldest"
+          cargo "+$oldest" test --locked --target-dir "$RUNNER_TEMP/oldest"
