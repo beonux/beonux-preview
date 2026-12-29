@@ -108,3 +108,52 @@ fn a_file_without_pages_and_a_window_without_room_do_no_harm() {
     assert_eq!((sight.page(), sight.parts().len()), (0, 0));
     assert_eq!((sight.frame().width, sight.frame().height), (1, 1));
 }
+
+#[test]
+fn a_small_page_stands_in_the_middle_and_a_large_one_begins_at_the_edge() {
+    let mut sight = letters(1);
+    // 612 by 792 points at 75 %, in 1,000 by 800.
+    assert_eq!(sight.corner(), [(1_000 - i64::from(sight.column().width())) / 2, 4]);
+    sight.zoom(Zoom::Dots(300), 0, 0);
+    sight.scroll(70, 500);
+    assert_eq!(sight.corner(), [-70, -500]);
+}
+
+#[test]
+fn a_point_of_the_window_is_found_on_its_page_and_back() {
+    let mut sight = letters(3);
+    for turns in 0..4 {
+        for (page, left, top) in [(0, 5_000, 9_000), (2, 30_000, 40_000)] {
+            let area = Area::new([left, top, left + 900, top + 900]);
+            sight.reveal(page, area);
+            let [x, y] = sight.corner();
+            let [a, b, c, d] = sight.lies(page, area).unwrap().map(u64::cast_signed);
+            let middle = [(a + c) / 2 + x, (b + d) / 2 + y].map(|side| u32::try_from(side).unwrap());
+            let (found, [across, down]) = sight.under(middle).unwrap();
+            assert_eq!(found, page, "{turns} turns");
+            assert!(
+                across.abs_diff(left + 450) < 200 && down.abs_diff(top + 450) < 200,
+                "{across} {down}"
+            );
+        }
+        sight.turn();
+    }
+    // Beside every page, the nearest point of one counts.
+    assert_eq!(sight.under([0, 0]).unwrap().1[0], 0);
+    assert_eq!(sight.lies(3, Area::new([0; 4])), None);
+}
+
+#[test]
+fn a_place_is_brought_to_the_golden_section_and_then_stays() {
+    let mut sight = letters(20);
+    sight.zoom(Zoom::Dots(300), 0, 0);
+    let area = Area::new([30_000, 40_000, 31_000, 41_000]);
+    sight.reveal(7, area);
+    let [_, top, ..] = sight.lies(7, area).unwrap();
+    assert_eq!(top - sight.frame().top, 800 * 382 / 1_000);
+    let before = sight.frame();
+    sight.reveal(7, area);
+    assert_eq!(sight.frame(), before);
+    sight.reveal(20, area);
+    assert_eq!(sight.frame(), before, "there is no such page");
+}

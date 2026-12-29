@@ -19,6 +19,7 @@ mod linux {
     use gtk::{gdk, gio, glib, graphene};
 
     mod hostile;
+    mod letters;
 
     const LOCKED: &[u8] = include_bytes!("../../reader/tests/files/locked.pdf");
 
@@ -40,7 +41,7 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 13] = [
+        let tries: [(&str, Try); 17] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", room_for_a_finger),
@@ -54,6 +55,10 @@ mod linux {
             ("two pages are drawn at once", two_pages),
             ("without a reader the window says so", no_reader),
             ("the program itself starts", program),
+            ("words are found in the whole file", letters::search),
+            ("a mouse chooses letters, and they are copied", letters::mouse),
+            ("a finger chooses letters only after a rest", letters::finger),
+            ("two clicks and the keys choose too", letters::clicks_and_keys),
         ];
         for (name, attempt) in tries {
             attempt(&app);
@@ -158,12 +163,21 @@ mod linux {
 
     /// A PDF whose pages have a red upper half and a blue lower one.
     fn pdf(count: usize) -> Vec<u8> {
+        drawn(&vec![
+            "0 0 1 rg 0 0 600 800 re f 1 0 0 rg 0 400 600 400 re f".to_owned();
+            count
+        ])
+    }
+
+    /// A PDF with these drawings on pages of 600 by 800, and a font F.
+    fn drawn(drawings: &[String]) -> Vec<u8> {
         let mut objects = vec!["<</Type/Catalog/Pages 2 0 R>>".to_owned(), String::new()];
         let mut kids = String::new();
-        let drawing = "0 0 1 rg 0 0 600 800 re f 1 0 0 rg 0 400 600 400 re f";
-        for _ in 0..count {
+        let count = drawings.len();
+        for drawing in drawings {
             objects.push(format!("<</Length {}>>stream\n{drawing}\nendstream", drawing.len()));
-            let page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Contents";
+            let font = "/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>";
+            let page = format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]{font}/Contents");
             objects.push(format!("{page} {} 0 R>>", objects.len()));
             kids += &format!("{} 0 R ", objects.len());
         }
@@ -218,7 +232,7 @@ mod linux {
         seen.wait_for("1 of 2");
         until("the buttons have their size", || seen.button("Larger").width() > 0);
         let buttons = seen.parts::<gtk::Button>();
-        assert_eq!(buttons.len(), 7);
+        assert_eq!(buttons.len(), 8);
         for button in buttons {
             let name = button.tooltip_text().unwrap();
             // With its padding, which `width` leaves out.
@@ -382,7 +396,12 @@ mod linux {
         let right = std::fs::read_link(&beside).unwrap();
         std::fs::remove_file(&beside).unwrap();
         std::os::unix::fs::symlink(std::env::current_exe().unwrap(), &beside).unwrap();
-        for word in [hostile::GONE, hostile::TOO_MANY, hostile::WRONG_PART] {
+        for word in [
+            hostile::GONE,
+            hostile::TOO_MANY,
+            hostile::WRONG_PART,
+            hostile::WRONG_LETTERS,
+        ] {
             let seen = Seen::open(app, "Any.pdf", word.as_bytes());
             seen.wait_for("It is damaged, or it is neither a picture nor a PDF.");
             seen.close(app);

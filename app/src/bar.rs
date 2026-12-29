@@ -14,6 +14,7 @@ pub struct Bar {
     /// Everything.
     pub all: gtk::Box,
     pages: gtk::Box,
+    search: gtk::Button,
     back: gtk::Button,
     forward: gtk::Button,
     page: gtk::Label,
@@ -31,6 +32,8 @@ impl Bar {
         let turn = round("object-rotate-right-symbolic", &say("Turn to the right"));
         let open = round("document-open-symbolic", &say("Open…"));
         open.set_action_name(Some("win.open"));
+        let search = round("edit-find-symbolic", &say("Search in this file"));
+        search.set_action_name(Some("win.search"));
         smaller.set_action_name(Some("win.smaller"));
         larger.set_action_name(Some("win.larger"));
         turn.set_action_name(Some("win.turn"));
@@ -61,14 +64,21 @@ impl Bar {
         middle.append(&group(&sizes));
         all.append(&middle);
         all.append(&turn);
+        all.append(&search);
         Self {
             all,
             pages,
+            search,
             back,
             forward,
             page,
             percent,
         }
+    }
+
+    /// A picture has no letters, so there is nothing to search.
+    pub fn has_letters(&self, any: bool) {
+        self.search.set_visible(any);
     }
 
     /// Say what is seen now: the page from 0, how many there are, and the size.

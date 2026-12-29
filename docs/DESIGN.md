@@ -67,7 +67,7 @@ A PDF can hold programs, links, forms and other files. The reader draws the page
 
 ### The window
 
-The page fills the window. One bar has back and forward, the page, smaller and larger, turn, information, print and share. Two steps of the size are the golden ratio, and no step jumps over 100 %.
+The page fills the window. One bar has back and forward, the page, smaller and larger, turn, information, print and share. A choice of letters stays on one page, and a finger chooses only after a rest, as one that moves at once scrolls. Two steps of the size are the golden ratio, and no step jumps over 100 %.
 
 Information shows what the file says about itself: name, kind, size, day, camera and place of a photo, title and author of a PDF.
 
@@ -106,5 +106,5 @@ Each step ends with tests of every line, benchmarks and the proofs that belong t
 2. The words between window and reader, over the hand-over of beonux-common. Done.
 3. The reader for PDF, with passwords and letters, and for pictures. Done.
 4. The window with its bar, in light and dark, in English and French. Done, but for information, print and share, which come with step 5.
-5. Information, share, search, copying text, print, links.
+5. Search and copying text are done. Information, share, print and links are not.
 6. The image: open each test file from Files. Papers leaves when every PDF of the test set is shown.

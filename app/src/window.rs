@@ -11,12 +11,13 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::bar::{Bar, beside};
+use crate::find::Find;
 use crate::sheet::{News, Sheet};
 use crate::start::Start;
 use crate::words::{reason, say};
 
 /// The keys of each action.
-pub const KEYS: [(&str, &[&str]); 8] = [
+pub const KEYS: [(&str, &[&str]); 11] = [
     ("win.open", &["<Control>o"]),
     ("win.larger", &["<Control>plus", "<Control>equal", "<Control>KP_Add"]),
     ("win.smaller", &["<Control>minus", "<Control>KP_Subtract"]),
@@ -24,6 +25,9 @@ pub const KEYS: [(&str, &[&str]); 8] = [
     ("win.turn", &["<Control>r"]),
     ("win.back", &["<Alt>Up"]),
     ("win.forward", &["<Alt>Down"]),
+    ("win.search", &["<Control>f"]),
+    ("win.copy", &["<Control>c"]),
+    ("win.choose-all", &["<Control>a"]),
     ("window.close", &["<Control>w", "<Control>q"]),
 ];
 
@@ -39,6 +43,8 @@ pub struct Window {
     stack: gtk::Stack,
     sheet: Sheet,
     bar: Bar,
+    find: Find,
+    copy: gtk::Button,
     start: Start,
     file: RefCell<Option<(File, String)>>,
     /// A password was given for this file.
@@ -65,7 +71,19 @@ impl Window {
                 .build();
             let pages = gtk::Box::new(gtk::Orientation::Vertical, 0);
             pages.append(&bar.all);
-            pages.append(&scrolled);
+            let find = Find::new(&sheet);
+            pages.append(&find.all);
+            let copy = gtk::Button::builder()
+                .label(say("Copy"))
+                .action_name("win.copy")
+                .css_classes(["main", "copy"])
+                .halign(gtk::Align::Center)
+                .valign(gtk::Align::End)
+                .visible(false)
+                .build();
+            let over = gtk::Overlay::builder().child(&scrolled).build();
+            over.add_overlay(&copy);
+            pages.append(&over);
             let stack = gtk::Stack::new();
             stack.add_named(&start.all, Some("start"));
             stack.add_named(&pages, Some("pages"));
@@ -83,6 +101,8 @@ impl Window {
                 stack,
                 sheet,
                 bar,
+                find,
+                copy,
                 start,
                 file: RefCell::default(),
                 tried: Cell::default(),
@@ -103,7 +123,7 @@ impl Window {
     }
 
     fn add_actions(self: &Rc<Self>) {
-        let actions: [Action; 7] = [
+        let actions: [Action; 11] = [
             ("open", Self::choose),
             ("larger", |this| this.sheet.step(true, None)),
             ("smaller", |this| this.sheet.step(false, None)),
@@ -113,6 +133,10 @@ impl Window {
             ("turn", |this| this.sheet.turn()),
             ("back", |this| beside(&this.sheet, false)),
             ("forward", |this| beside(&this.sheet, true)),
+            ("search", |this| this.find.open()),
+            ("end-search", |this| this.find.close()),
+            ("copy", |this| this.copy()),
+            ("choose-all", |this| this.sheet.pick_all()),
         ];
         for (name, work) in actions {
             let action = gio::SimpleAction::new(name, None);
@@ -120,6 +144,12 @@ impl Window {
             action.connect_activate(move |_, _| on.upgrade().iter().for_each(work));
             self.window.add_action(&action);
         }
+    }
+
+    /// Put the chosen letters on the clipboard.
+    fn copy(&self) {
+        let words = self.sheet.chosen();
+        words.iter().for_each(|words| self.window.clipboard().set_text(words));
     }
 
     /// Let the person choose a file.
@@ -184,6 +214,10 @@ impl Window {
                 self.update();
             }
             News::Moved => self.update(),
+            News::Found => {
+                self.sheet.show_place();
+                self.update();
+            }
             News::Trouble(trouble) => self.explain(trouble),
         }
     }
@@ -191,6 +225,9 @@ impl Window {
     fn update(&self) {
         self.sheet.state().iter().for_each(|&state| {
             self.bar.update(state);
+            self.bar.has_letters(self.sheet.has_letters());
+            self.find.update();
+            self.copy.set_visible(self.sheet.chosen().is_some());
             let (page, count, percent) = state;
             let said = say(&format!("Page {} of {count}, {percent} %", page + 1));
             self.sheet.update_property(&[gtk::accessible::Property::Label(&said)]);

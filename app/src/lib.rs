@@ -5,6 +5,7 @@
 
 mod bar;
 mod book;
+mod find;
 pub mod sheet;
 mod start;
 mod window;

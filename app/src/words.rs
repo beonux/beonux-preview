@@ -32,6 +32,7 @@ mod tests {
     fn texts() -> Vec<String> {
         let code = [
             include_str!("bar.rs"),
+            include_str!("find.rs"),
             include_str!("start.rs"),
             include_str!("window.rs"),
             include_str!("lib.rs"),

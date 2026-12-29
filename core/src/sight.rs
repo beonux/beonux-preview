@@ -6,6 +6,7 @@
 //! those of GTK. The place under a finger stays under it when the size changes.
 
 use crate::ask::{Look, PARTS};
+use crate::text::{Area, under};
 use crate::view::{Column, DOTS, Frame, Part, Place, Size, fit_page, fit_width, step};
 
 /// How the size is chosen.
@@ -142,6 +143,56 @@ impl Sight {
     #[must_use]
     pub fn frame(&self) -> Frame {
         self.frame
+    }
+
+    /// Where the column begins in the window: right of its left edge and below its upper one, or
+    /// before them. What is smaller than the window stands in the middle.
+    #[must_use]
+    pub fn corner(&self) -> [i64; 2] {
+        let (column, frame) = (&self.column, self.frame);
+        let spare = |room: u32, side: u64| (u64::from(room).saturating_sub(side) / 2) as i64;
+        [
+            spare(frame.width, column.width().into()) - i64::from(frame.left),
+            spare(frame.height, column.height()) - frame.top as i64,
+        ]
+    }
+
+    /// Where something on a page lies in the column: left, top, right and bottom.
+    #[must_use]
+    pub fn lies(&self, page: usize, area: Area) -> Option<[u64; 4]> {
+        let (left, top, ..) = self.column.sheet(page)?;
+        let [a, b, c, d] = area.shown(*self.pages.get(page)?, self.look()).map(u64::from);
+        Some([a + u64::from(left), b + top, c + u64::from(left), d + top])
+    }
+
+    /// The page at a point of the window, or the nearest one, and the point on it.
+    #[must_use]
+    pub fn under(&self, at: [u32; 2]) -> Option<(usize, [u32; 2])> {
+        let [across, down] = self.corner();
+        let far = |at: u32, corner: i64| (i64::from(at) - corner).max(0) as u64;
+        let (x, y) = (far(at[0], across), far(at[1], down));
+        let page = self.column.place(y).page;
+        let (left, top, width, height) = self.column.sheet(page)?;
+        let on = |far: u64, start: u64, side: u32| far.saturating_sub(start).min(side.into()) as u32;
+        let point = [on(x, left.into(), width), on(y, top, height)];
+        Some((page, under(point, *self.pages.get(page)?, self.look())))
+    }
+
+    /// Scroll until this is seen. What is seen already does not move.
+    pub fn reveal(&mut self, page: usize, area: Area) {
+        let Some([left, top, right, bottom]) = self.lies(page, area) else {
+            return;
+        };
+        let to = |start: u64, room: u32, from: u64, end: u64| {
+            let seen = start <= from && end <= start + u64::from(room);
+            // The golden section of the window: more of what follows is seen than of what was before.
+            let above = u64::from(room) * 382 / 1_000;
+            if seen { start } else { from.saturating_sub(above) }
+        };
+        let frame = self.frame;
+        let across = to(frame.left.into(), frame.width, left, right);
+        let down = to(frame.top, frame.height, top, bottom);
+        self.scroll(u32::try_from(across).unwrap_or(u32::MAX), down);
     }
 
     /// Put the pages below each other at the size that was chosen. The widest and the

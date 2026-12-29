@@ -8,4 +8,4 @@
 - PDF files with a password, also one with accents.
 - Pictures: PNG, JPEG and TIFF, upright however the camera was held, up to 100 million points.
 - The window: open, turn pages, enlarge, rotate and type a password, in light and dark, in English and French.
-- The letters of a page with their places, and with them search, marking and copying.
+- Search in the whole file, page by page, and choosing and copying letters by mouse, finger and keyboard.

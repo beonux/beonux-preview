@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use beonux_common::handover::words::{Bytes, Order, Picture, Piece, Points};
 use beonux_common::handover::{Reader, received};
-use beonux_preview_core::ask::{COUNT, DRAW, SIZES, write_sizes};
+use beonux_preview_core::ask::{COUNT, DRAW, LETTERS, SIZES, TEXT, write_head, write_sizes};
 use beonux_preview_core::view::Size;
 
 /// It ends at once.
@@ -18,6 +18,8 @@ pub const GONE: &str = "gone";
 pub const TOO_MANY: &str = "many";
 /// It draws a part with other sides than those that were asked for.
 pub const WRONG_PART: &str = "part";
+/// It hands over the letters of a page that nobody asked for.
+pub const WRONG_LETTERS: &str = "text";
 /// It says nothing and never ends.
 pub const SILENT: &str = "none";
 
@@ -40,14 +42,20 @@ pub fn main() {
             send(&reader, SIZES, &write_sizes(&[page; 2]));
             thread::sleep(Duration::from_secs(60));
         }
-        WRONG_PART => {
+        WRONG_PART | WRONG_LETTERS => {
             reader.note(0, COUNT, 1).unwrap();
             send(&reader, SIZES, &write_sizes(&[Size::new(60_000, 80_000)]));
             let mut turn = 0;
             while let Ok(order) = orders.hear() {
                 match order {
                     Order::Turn(new) => turn = new,
-                    Order::Note { about: DRAW, .. } => draw(&reader, turn),
+                    Order::Note { about: DRAW, .. } if word == WRONG_PART => draw(&reader, turn, [3, 3]),
+                    Order::Note { about: DRAW, value } => draw(&reader, turn, [(value >> 32) as u32, value as u32]),
+                    Order::Note { about: LETTERS, .. } => {
+                        // The right page with more to come, and then another one.
+                        send_in(&reader, turn, TEXT, &write_head(0, true));
+                        send_in(&reader, turn, TEXT, &write_head(7, false));
+                    }
                     _ => {}
                 }
             }
@@ -57,23 +65,28 @@ pub fn main() {
 }
 
 fn send(reader: &Reader, about: u8, bytes: &[u8]) {
-    let mut room = reader.room(0, 0).unwrap().unwrap();
-    room.write(0, bytes).unwrap();
-    let length = bytes.len() as u32;
-    room.send(Piece::Bytes(Bytes { about, length }), 0).unwrap();
+    send_in(reader, 0, about, bytes);
 }
 
-fn draw(reader: &Reader, turn: u32) {
+fn send_in(reader: &Reader, turn: u32, about: u8, bytes: &[u8]) {
+    // Nothing when the window has begun another turn, and an error when it has ended this process.
+    let Ok(Some(mut room)) = reader.room(turn, 0) else {
+        return;
+    };
+    room.write(0, bytes).unwrap();
+    let length = bytes.len() as u32;
+    let _ = room.send(Piece::Bytes(Bytes { about, length }), 0);
+}
+
+fn draw(reader: &Reader, turn: u32, [width, height]: [u32; 2]) {
     let picture = Picture {
         points: Points::Bgra,
-        width: 1,
-        height: 1,
-        row: 4,
+        width,
+        height,
+        row: width * 4,
         colours: [1, 13, 2, 1],
     };
-    // Nothing when the window has begun another turn.
-    if let Some(room) = reader.room(turn, 0).unwrap() {
-        // It fails when the window has ended this process.
+    if let Ok(Some(room)) = reader.room(turn, 0) {
         let _ = room.send(Piece::Picture(picture), 0);
     }
 }

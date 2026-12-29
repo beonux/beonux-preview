@@ -4,7 +4,7 @@
 
 Look at pictures and PDF files, in Beonux and on other Linux desktops.
 
-**In preparation.** The window opens PNG, JPEG and TIFF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. Search, copying, printing and what a file says about itself are still missing, and no Beonux image has the app yet. [The design](docs/DESIGN.md) lists the steps.
+**In preparation.** The window opens PNG, JPEG and TIFF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. It finds words in the whole file and copies letters from a page. Links, printing and what a file says about itself are still missing, and no Beonux image has the app yet. [The design](docs/DESIGN.md) lists the steps.
 
 It will not change files, fill in forms or run what is inside a PDF.
 

@@ -6,12 +6,15 @@ use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 
 use beonux_preview_core::ask::Look;
+use beonux_preview_core::search::Search;
 use beonux_preview_core::sight::{Sight, Zoom};
+use beonux_preview_core::text::Text;
 use beonux_preview_core::view::{Part, Size};
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 
+use super::letters::Chosen;
 use super::{News, Shown, drawing};
 use crate::book::Book;
 
@@ -41,8 +44,17 @@ pub struct Sheet {
     pub(super) asked: RefCell<Option<(Look, Vec<Part>)>>,
     /// Parts that are still to come.
     pub(super) waiting: Cell<usize>,
-    /// Something else is seen since the last question.
-    pub(super) again: Cell<bool>,
+    /// The page whose letters are still to come, and those that are here already.
+    pub(super) letters: Cell<Option<usize>>,
+    pub(super) text: RefCell<Text>,
+    /// The letters of some pages.
+    pub(super) texts: RefCell<Vec<(usize, Text)>>,
+    /// A page with letters was seen.
+    pub(super) lettered: Cell<bool>,
+    pub(super) search: RefCell<Option<Search>>,
+    pub(super) chosen: Cell<Option<Chosen>>,
+    /// A finger rested, and chooses letters until it is lifted.
+    pub(super) resting: Cell<bool>,
 }
 
 #[glib::object_subclass]
@@ -59,6 +71,7 @@ impl ObjectImpl for Sheet {
         self.parent_constructed();
         self.pinch();
         self.wheel();
+        self.pointer();
     }
 
     fn dispose(&self) {
@@ -77,7 +90,7 @@ impl WidgetImpl for Sheet {
         let sight = self.sight.borrow();
         sight
             .iter()
-            .for_each(|sight| drawing::draw(snapshot, sight, &shown, scale));
+            .for_each(|sight| drawing::draw(snapshot, sight, &shown, scale, |page| self.obj().marks(page)));
     }
 }
 
@@ -158,6 +171,47 @@ impl Sheet {
         self.obj().add_controller(pinch);
     }
 
+    /// A mouse and a finger choose letters. What they mean is in [`super::letters`].
+    fn pointer(&self) {
+        let drag = gtk::GestureDrag::new();
+        let sheet = self.obj().downgrade();
+        drag.connect_drag_begin(move |drag, x, y| {
+            let further = drag.current_event_state().contains(gdk::ModifierType::SHIFT_MASK);
+            let sheet = sheet.upgrade();
+            sheet
+                .iter()
+                .for_each(|sheet| sheet.press(is_finger(drag), further, (x, y)));
+        });
+        let sheet = self.obj().downgrade();
+        drag.connect_drag_update(move |drag, x, y| {
+            let start = drag.start_point().unwrap_or_default();
+            let to = (start.0 + x, start.1 + y);
+            sheet
+                .upgrade()
+                .iter()
+                .for_each(|sheet| sheet.move_on(is_finger(drag), to));
+        });
+        let click = gtk::GestureClick::new();
+        let sheet = self.obj().downgrade();
+        click.connect_released(move |click, times, x, y| {
+            let sheet = sheet.upgrade();
+            sheet
+                .iter()
+                .for_each(|sheet| sheet.release(is_finger(click), times, (x, y)));
+        });
+        let rest = gtk::GestureLongPress::builder().touch_only(true).build();
+        let sheet = self.obj().downgrade();
+        let moving = drag.clone();
+        rest.connect_pressed(move |_, x, y| {
+            // From here on the finger belongs to the letters, and the page does not scroll.
+            moving.set_state(gtk::EventSequenceState::Claimed);
+            sheet.upgrade().iter().for_each(|sheet| sheet.rest((x, y)));
+        });
+        self.obj().add_controller(click);
+        self.obj().add_controller(drag);
+        self.obj().add_controller(rest);
+    }
+
     /// The wheel with Ctrl makes it larger and smaller, around the pointer.
     fn wheel(&self) {
         let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
@@ -177,6 +231,12 @@ impl Sheet {
         self.obj().add_controller(pointer);
         self.obj().add_controller(wheel);
     }
+}
+
+/// Whether a finger made this, and not a mouse.
+fn is_finger(gesture: &impl IsA<gtk::EventController>) -> bool {
+    let device = gesture.current_event_device();
+    device.is_some_and(|device| device.source() == gdk::InputSource::Touchscreen)
 }
 
 /// Where each bar is, how long the whole is, and how much of it is seen.

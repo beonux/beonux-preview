@@ -7,13 +7,14 @@
 
 mod drawing;
 mod imp;
+mod letters;
 
 use std::fs::File;
 use std::thread;
 
 use beonux_common::handover::words::{Picture, Piece};
 use beonux_common::handover::{Event, Held};
-use beonux_preview_core::ask::{COUNT, Look, PAGES, SIZES, TROUBLE, Trouble, read_sizes};
+use beonux_preview_core::ask::{COUNT, Look, PAGES, SIZES, TEXT, TROUBLE, Trouble, read_sizes};
 use beonux_preview_core::sight::{Sight, Zoom};
 use beonux_preview_core::view::{PLAIN, Part, Size};
 use gtk::prelude::*;
@@ -32,6 +33,8 @@ pub enum News {
     Ready,
     /// Another page or another size is seen.
     Moved,
+    /// The search has its first place.
+    Found,
     /// The file is not shown.
     Trouble(Trouble),
 }
@@ -100,7 +103,12 @@ impl Sheet {
         own.shown.take();
         own.asked.take();
         own.waiting.set(0);
-        own.again.set(false);
+        own.letters.take();
+        own.text.take();
+        own.texts.take();
+        own.search.take();
+        own.chosen.take();
+        own.lettered.set(false);
         self.queue_draw();
     }
 
@@ -118,6 +126,7 @@ impl Sheet {
             Some(Event::Note { about: TROUBLE, value }) => self.fail(Trouble::from_number(value)),
             Some(Event::Piece(held, page)) => match held.piece() {
                 Piece::Bytes(bytes) if bytes.about == SIZES => self.take_sizes(&held),
+                Piece::Bytes(bytes) if bytes.about == TEXT => self.take_letters(&held),
                 Piece::Picture(picture) => self.take_part(&held, picture, page),
                 _ => {}
             },
@@ -170,29 +179,35 @@ impl Sheet {
         own.shown.borrow_mut().push(new);
         self.queue_draw();
         own.waiting.set(own.waiting.get().saturating_sub(1));
-        if own.waiting.get() > 0 {
-            return;
-        }
-        // What nobody sees any more gives its memory back.
-        own.shown
-            .borrow_mut()
-            .retain(|shown| shown.look == look && seen(&own.asked, shown.part.page));
-        if own.again.replace(false) {
-            self.ask();
+        if own.waiting.get() == 0 {
+            self.answered();
         }
     }
 
-    /// Ask for what the window shows now, or after the answer that is still to come.
+    /// The reader has nothing more to say to the last question.
+    fn answered(&self) {
+        let own = self.imp();
+        // What nobody sees any more gives its memory back.
+        own.shown.borrow_mut().retain(|shown| seen(&own.asked, shown));
+        self.ask();
+    }
+
+    /// Ask for what the window shows now, and then for letters. Each answer asks again, so while
+    /// one is still to come there is nothing to do.
     fn ask(&self) {
         let own = self.imp();
-        if own.waiting.get() > 0 {
-            return own.again.set(true);
-        }
-        let wish = own.sight.borrow().as_ref().map(|sight| (sight.look(), sight.parts()));
-        if *own.asked.borrow() == wish {
+        if own.waiting.get() > 0 || own.letters.get().is_some() {
             return;
         }
+        let wish = own.sight.borrow().as_ref().map(|sight| (sight.look(), sight.parts()));
         let book = own.book.borrow();
+        if *own.asked.borrow() == wish {
+            let page = self.wanted();
+            own.letters.set(page);
+            // As below, an error is heard of soon.
+            let wanted = page.zip(book.as_ref());
+            return wanted.iter().for_each(|(page, book)| drop(book.ask_letters(*page)));
+        }
         wish.iter().zip(book.iter()).for_each(|((look, parts), book)| {
             // When it cannot be sent, the reader has stopped, and `hear` tells it.
             let _ = book.ask(*look, parts);
@@ -279,10 +294,10 @@ impl Sheet {
     }
 }
 
-/// Whether a page is among those that were asked for.
-fn seen(asked: &std::cell::RefCell<Option<(Look, Vec<Part>)>>, page: usize) -> bool {
+/// Whether this belongs to what was asked for last.
+fn seen(asked: &std::cell::RefCell<Option<(Look, Vec<Part>)>>, shown: &Shown) -> bool {
     let asked = asked.borrow();
     asked
         .as_ref()
-        .is_some_and(|(_, parts)| parts.iter().any(|part| part.page == page))
+        .is_some_and(|(look, parts)| *look == shown.look && parts.contains(&shown.part))
 }

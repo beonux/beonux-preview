@@ -4,9 +4,10 @@
 use beonux_common::handover::Held;
 use beonux_common::handover::words::{Picture, Points};
 use beonux_preview_core::sight::Sight;
+use beonux_preview_core::text::Area;
 use beonux_preview_core::view::{Column, Part};
 use gtk::prelude::*;
-use gtk::{gdk, glib, graphene};
+use gtk::{gdk, glib, graphene, gsk};
 
 use super::Shown;
 use crate::book::PLACE;
@@ -37,7 +38,13 @@ pub fn texture(held: &Held, picture: Picture, part: Part) -> Option<gdk::Texture
 }
 
 /// Draw white paper for each page that is seen, and on it what is finished.
-pub fn draw(snapshot: &gtk::Snapshot, sight: &Sight, shown: &[Shown], scale: f64) {
+pub fn draw(
+    snapshot: &gtk::Snapshot,
+    sight: &Sight,
+    shown: &[Shown],
+    scale: f64,
+    marks: impl Fn(usize) -> Vec<(Area, gdk::RGBA)>,
+) {
     let (column, frame) = (sight.column(), sight.frame());
     let room = graphene::Rect::new(
         0.0,
@@ -46,13 +53,17 @@ pub fn draw(snapshot: &gtk::Snapshot, sight: &Sight, shown: &[Shown], scale: f64
         (f64::from(frame.height) / scale) as f32,
     );
     snapshot.push_clip(&room);
-    let (left, top) = corner(sight);
+    let [left, top] = sight.corner().map(|side| side as f64);
     for page in column.seen(frame) {
         let Some(paper) = sheet(column, page) else { continue };
         let on_screen = |[x, y, width, height]: [f64; 4]| {
             let [x, y, width, height] = [(x + left) / scale, (y + top) / scale, width / scale, height / scale];
             graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
         };
+        let marks = marks(page);
+        if !marks.is_empty() {
+            snapshot.push_blend(gsk::BlendMode::Multiply);
+        }
         snapshot.append_color(&gdk::RGBA::WHITE, &on_screen(paper));
         let same = |shown: &&Shown| shown.part.page == page && shown.look.quarters == sight.look().quarters;
         for shown in shown.iter().filter(same) {
@@ -61,18 +72,19 @@ pub fn draw(snapshot: &gtk::Snapshot, sight: &Sight, shown: &[Shown], scale: f64
             let [x, y, width, height] = part.map(|side| f64::from(side) * grown);
             snapshot.append_texture(&shown.texture, &on_screen([paper[0] + x, paper[1] + y, width, height]));
         }
+        if marks.is_empty() {
+            continue;
+        }
+        // The marks colour the paper like a pen does, and black letters stay black.
+        snapshot.pop();
+        for (area, colour) in marks {
+            let lies = sight.lies(page, area).unwrap_or_default().map(|side| side as f64);
+            let [x, y, right, below] = lies;
+            snapshot.append_color(&colour, &on_screen([x, y, right - x, below - y]));
+        }
+        snapshot.pop();
     }
     snapshot.pop();
-}
-
-/// Where the column begins in the window. What is smaller than the window stands in the middle.
-fn corner(sight: &Sight) -> (f64, f64) {
-    let (column, frame) = (sight.column(), sight.frame());
-    let spare = |room: u32, side: f64| ((f64::from(room) - side) / 2.0).max(0.0).floor();
-    (
-        spare(frame.width, column.width().into()) - f64::from(frame.left),
-        spare(frame.height, column.height() as f64) - frame.top as f64,
-    )
 }
 
 fn sheet(column: &Column, page: usize) -> Option<[f64; 4]> {

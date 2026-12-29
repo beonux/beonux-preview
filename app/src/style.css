@@ -1,13 +1,14 @@
 .bar { background: var(--bx-card); border-bottom: 1px solid var(--bx-rim); padding: 5px 13px; }
 .bar label { font-feature-settings: "tnum"; min-width: 55px; }
+.find > label { min-width: 89px; color: var(--bx-quiet); }
+button.copy { margin: 21px; min-width: 89px; border-radius: 22px; }
 .start { padding: 34px; }
 .start > image { -gtk-icon-size: 55px; color: var(--bx-symbol); }
-/* GTK calls the field for a password an entry too. */
-entry.password {
+entry {
   min-height: 34px; padding: 5px 8px; border: 1px solid var(--bx-edge); border-radius: 8px;
   background: var(--bx-raised); color: var(--bx-text); box-shadow: none;
 }
-entry.password > text > placeholder, entry.password > image { color: var(--bx-quiet); opacity: 1; }
+entry > text > placeholder, entry > image { color: var(--bx-quiet); opacity: 1; }
 /* GTK draws a blue line of its own around the text inside. */
-entry.password:focus-within { border-color: var(--bx-accent); outline: 2px solid var(--bx-accent); outline-offset: 0; }
-entry.password > text { outline: none; box-shadow: none; }
+entry:focus-within { border-color: var(--bx-accent); outline: 2px solid var(--bx-accent); outline-offset: 0; }
+entry > text { outline: none; box-shadow: none; }
