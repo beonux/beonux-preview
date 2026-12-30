@@ -26,6 +26,7 @@ impl Find {
         let words = say("Search in this file");
         let field = gtk::SearchEntry::builder()
             .placeholder_text(&words)
+            .css_classes(["field"])
             .hexpand(true)
             .valign(gtk::Align::Center)
             .build();

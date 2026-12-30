@@ -111,7 +111,7 @@ impl Window {
             let copy = gtk::Button::builder()
                 .label(say("Copy"))
                 .action_name("win.copy")
-                .css_classes(["main", "copy"])
+                .css_classes(["plain", "copy"])
                 .halign(gtk::Align::Center)
                 .valign(gtk::Align::End)
                 .visible(false)

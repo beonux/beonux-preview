@@ -31,7 +31,7 @@ impl Start {
         };
         let (title, about) = (line("title"), line("name"));
         let password = gtk::PasswordEntry::builder()
-            .css_classes(["password"])
+            .css_classes(["field"])
             .show_peek_icon(true)
             .placeholder_text(say("Password"))
             .build();

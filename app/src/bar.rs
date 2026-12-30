@@ -33,7 +33,7 @@ impl Bar {
         let larger = round("zoom-in-symbolic", &say("Larger"));
         let wide = toggle("zoom-fit-best-symbolic", &say("As wide as the window"));
         let turn = round("object-rotate-right-symbolic", &say("Turn to the right"));
-        let search = round("edit-find-symbolic", &say("Search in this file"));
+        let search = round("system-search-symbolic", &say("Search in this file"));
         search.set_action_name(Some("win.search"));
         let about = toggle("help-about-symbolic", &say("About this file, print"));
         smaller.set_action_name(Some("win.smaller"));
