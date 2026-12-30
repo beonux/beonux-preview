@@ -409,12 +409,22 @@ mod linux {
             assert!(seen.says(&format!("{}-{name} cannot be shown", std::process::id())));
             seen.close(app);
         }
-        for place in ["/nowhere/Lost.pdf", "/usr"] {
-            let seen = Seen::open_at(app, &place.into());
+        // Nobody writes into the pipe, so whoever opens it waits for ever.
+        let pipe = std::env::temp_dir().join(format!("beonux-preview-pipe-{}.pdf", std::process::id()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&pipe)
+                .status()
+                .unwrap()
+                .success()
+        );
+        for place in [PathBuf::from("/nowhere/Lost.pdf"), "/usr".into(), pipe.clone()] {
+            let seen = Seen::open_at(app, &place);
             let reason = "It could not be opened. Check that it is still there and that you may read it.";
-            assert!(seen.says(reason), "{place}");
+            assert!(seen.says(reason), "{}", place.display());
             seen.close(app);
         }
+        std::fs::remove_file(pipe).unwrap();
     }
 
     /// How many readers this process has. A process that has ended has no words left.

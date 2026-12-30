@@ -252,9 +252,9 @@ impl Window {
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         self.window.set_title(Some(&name));
         self.tried.set(false);
-        let opened = place.path().and_then(|path| File::open(path).ok());
-        // A folder opens as well, but nobody can read it like a file.
-        match opened.filter(|file| file.metadata().is_ok_and(|about| about.is_file())) {
+        // A folder opens as well, but nobody can read it like a file. Opening a pipe would wait for its other end.
+        let is_file = |path: &std::path::PathBuf| path.is_file();
+        match place.path().filter(is_file).and_then(|path| File::open(path).ok()) {
             Some(file) => {
                 let place = place.clone();
                 self.file.replace(Some(Opened { file, name, place }));

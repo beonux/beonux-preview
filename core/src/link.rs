@@ -45,6 +45,7 @@ impl Link {
         // A browser reads \ as /, so the name before it would not be the one that opens.
         let plain = |sign: u8| sign.is_ascii_graphic() && sign != b'\\';
         let fits = address.len() <= LONG as usize && address.bytes().all(plain) && !goes_to(address).is_empty();
+        let fits = fits && !hides_others(address);
         (known && fits).then(|| Self {
             area,
             to: To::Address(address.to_owned()),
@@ -72,6 +73,22 @@ pub fn goes_to(address: &str) -> &str {
     let place = rest.trim_start_matches('/');
     let place = place.split(['/', '?', '#']).next().unwrap_or_default();
     place.rsplit('@').next().unwrap_or_default()
+}
+
+/// Whether a mail would go to more people than the one that [`goes_to`] names, such as with `?bcc=`.
+fn hides_others(address: &str) -> bool {
+    let Some((kind, rest)) = address.split_once(':') else {
+        return false;
+    };
+    let (to, more) = rest.split_once('?').unwrap_or((rest, ""));
+    let is_harmless = |field: &str| {
+        let name = field.split('=').next().unwrap_or_default();
+        ["", "subject", "body"]
+            .iter()
+            .any(|known| name.eq_ignore_ascii_case(known))
+    };
+    let several = to.contains([',', ';', '%']);
+    kind.eq_ignore_ascii_case("mailto") && (several || !more.split('&').all(is_harmless))
 }
 
 /// The link at a point of the page. Of two that lie on each other the later one is on top.

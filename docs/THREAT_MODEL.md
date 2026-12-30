@@ -18,7 +18,7 @@ The border runs between the reader and the window. [Figure 1 of the architecture
 | T4 | A hostile reader says nothing, or ends | The window says that the file is damaged, or lets the person open another one | `hostile_reader` in [window.rs](../app/tests/window.rs) |
 | T5 | A file with endless pages or a huge picture fills the memory | At most 100,000 pages ([ask.rs](../core/src/ask.rs)); a picture of more than 100 million points is refused ([photo.rs](../core/src/photo.rs)) | `large` in [reader.rs](../reader/tests/reader.rs) |
 | T6 | A damaged file makes the reader hang | Each file that was cut or changed gets an answer or an end | `never_hangs` in [damaged.rs](../reader/tests/linux/damaged.rs) |
-| T7 | A link shows one address and opens another | The person sees whose address it is and must say yes. Signs of other alphabets and `\` make it no link | [link.rs](../core/src/link.rs), [card.rs](../app/src/card.rs) |
+| T7 | A link shows one address and opens another | The person sees whose address it is and must say yes. Signs of other alphabets, `\` and a mail to more than one person make it no link | [link.rs](../core/src/link.rs), [card.rs](../app/src/card.rs) |
 | T8 | A link starts a program or opens a file | Only `https`, `http` and `mailto` open | [link.rs](../core/src/link.rs) |
 | T9 | Another program learns the password | It goes through a pipe, not as a word of the command | [book.rs](../app/src/book.rs) |
 | T10 | A package from outside brings something bad | Versions and commits are pinned, and `cargo deny` checks them | [Cargo.lock](../Cargo.lock), [deny.toml](../deny.toml) |
