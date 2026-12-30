@@ -42,7 +42,7 @@ bench:
 # `make check` replays what was found.
 fuzz:
 	@for target in numbers photo said; do \
-		cargo +nightly fuzz run $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
+		cargo +nightly fuzz run -a $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
 	done
 
 # Needs the llvm-tools of Rust (rustup component add llvm-tools), or LLVM_BIN.
