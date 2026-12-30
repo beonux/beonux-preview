@@ -38,7 +38,7 @@ mod linux {
         std::os::unix::fs::symlink(reader, &beside).unwrap();
         // `run` owns the main loop as long as the app lives. Here nothing runs, so it is owned here.
         let work = glib::MainContext::default();
-        let _owner = work.acquire().unwrap();
+        let owner = work.acquire().unwrap();
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
@@ -75,6 +75,8 @@ mod linux {
             attempt(&app);
             println!("ok    {name}");
         }
+        drop(owner);
+        hostile::a_reader_is_heard_when_nobody_owns_the_loop(&app);
     }
 
     /// Let GTK work until this holds.

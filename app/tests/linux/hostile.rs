@@ -12,6 +12,8 @@ use beonux_common::handover::{Reader, received};
 use beonux_preview_core::ask::{ABOUT, COUNT, DRAW, LETTERS, LINKS, PAPER, SIZES, TEXT, write_head, write_sizes};
 use beonux_preview_core::view::Size;
 
+use super::{Seen, pdf, until};
+
 /// It ends at once.
 pub const GONE: &str = "gone";
 /// It says things that nobody asked for, and more sizes than pages.
@@ -102,4 +104,13 @@ fn draw(reader: &Reader, turn: u32, [width, height]: [u32; 2]) {
     if let Ok(Some(room)) = reader.room(turn, 0) {
         let _ = room.send(Piece::Picture(picture), 0);
     }
+}
+
+/// `run` gives the main loop back while the last reader still ends. What a reader said then was read by the
+/// wrong thread, which stopped the program.
+pub fn a_reader_is_heard_when_nobody_owns_the_loop(app: &gtk::Application) {
+    let seen = Seen::open(app, "Late.pdf", &pdf(1));
+    thread::sleep(Duration::from_secs(1));
+    until("the page is shown", || seen.parts::<gtk::Button>().len() == 6);
+    seen.close(app);
 }

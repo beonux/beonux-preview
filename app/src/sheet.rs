@@ -88,7 +88,8 @@ impl Sheet {
                 let event = window.hear().ok();
                 let last = event.is_none();
                 let sheet = sheet.clone();
-                glib::MainContext::default().invoke(move || {
+                // `MainContext::invoke` would call it on this thread while nobody runs the main loop, as when the app ends.
+                glib::idle_add_once(move || {
                     if let Some(sheet) = sheet.upgrade().filter(|sheet| sheet.imp().visit.get() == visit) {
                         sheet.hear(event);
                     }
