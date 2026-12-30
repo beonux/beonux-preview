@@ -77,9 +77,7 @@ pub fn goes_to(address: &str) -> &str {
 
 /// Whether a mail would go to more people than the one that [`goes_to`] names, such as with `?bcc=`.
 fn hides_others(address: &str) -> bool {
-    let Some((kind, rest)) = address.split_once(':') else {
-        return false;
-    };
+    let (kind, rest) = address.split_once(':').unwrap_or_default();
     let (to, more) = rest.split_once('?').unwrap_or((rest, ""));
     let is_harmless = |field: &str| {
         let name = field.split('=').next().unwrap_or_default();
