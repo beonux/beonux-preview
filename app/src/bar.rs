@@ -2,6 +2,7 @@
 //! The bar above the pages.
 
 use beonux_look::button::{round, toggle};
+use beonux_look::menu::{self, Line};
 use beonux_preview_core::sight::Zoom;
 use gtk::prelude::*;
 
@@ -32,8 +33,6 @@ impl Bar {
         let larger = round("zoom-in-symbolic", &say("Larger"));
         let wide = toggle("zoom-fit-best-symbolic", &say("As wide as the window"));
         let turn = round("object-rotate-right-symbolic", &say("Turn to the right"));
-        let open = round("document-open-symbolic", &say("Open…"));
-        open.set_action_name(Some("win.open"));
         let search = round("edit-find-symbolic", &say("Search in this file"));
         search.set_action_name(Some("win.search"));
         let about = toggle("help-about-symbolic", &say("About this file, print"));
@@ -57,7 +56,7 @@ impl Bar {
             wide.upcast_ref(),
         ];
         let all = gtk::Box::builder().css_classes(["bar"]).spacing(13).build();
-        all.append(&open);
+        all.append(&menu());
         let middle = gtk::Box::builder()
             .hexpand(true)
             .halign(gtk::Align::Center)
@@ -101,6 +100,25 @@ pub fn beside(sheet: &Sheet, forward: bool) {
     if let Some((page, ..)) = sheet.state() {
         sheet.show_page(if forward { page + 1 } else { page.saturating_sub(1) });
     }
+}
+
+/// What a person does with the whole file, behind the Beonux symbol.
+fn menu() -> gtk::MenuButton {
+    let (open, print, about) = (say("Open…"), say("Print…"), say("About this file"));
+    let line = |symbol, name, keys, action| Line {
+        symbol,
+        name,
+        keys,
+        action,
+    };
+    menu::of(
+        &say("App menu"),
+        &[
+            line("document-open-symbolic", &open, "Ctrl O", "win.open"),
+            line("printer-symbolic", &print, "Ctrl P", "win.print"),
+            line("help-about-symbolic", &about, "Ctrl I", "win.about"),
+        ],
+    )
 }
 
 fn group(parts: &[&gtk::Widget]) -> gtk::Box {

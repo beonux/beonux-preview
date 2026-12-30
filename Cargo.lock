@@ -14,9 +14,14 @@ version = "0.0.1"
 source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
 
 [[package]]
+name = "beonux-common"
+version = "0.0.1"
+source = "git+https://github.com/beonux/beonux-common?rev=cc1f715#cc1f715a9a29208f4f87cf47f157ce60417e5980"
+
+[[package]]
 name = "beonux-look"
 version = "0.0.1"
-source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
+source = "git+https://github.com/beonux/beonux-common?rev=cc1f715#cc1f715a9a29208f4f87cf47f157ce60417e5980"
 dependencies = [
  "field-offset",
  "gtk4",
@@ -26,7 +31,7 @@ dependencies = [
 name = "beonux-preview"
 version = "0.0.1"
 dependencies = [
- "beonux-common",
+ "beonux-common 0.0.1 (git+https://github.com/beonux/beonux-common?rev=cc1f715)",
  "beonux-look",
  "beonux-preview-core",
  "beonux-texts",
@@ -37,14 +42,14 @@ dependencies = [
 name = "beonux-preview-core"
 version = "0.0.1"
 dependencies = [
- "beonux-common",
+ "beonux-common 0.0.1 (git+https://github.com/beonux/beonux-common?rev=1ad3841)",
 ]
 
 [[package]]
 name = "beonux-preview-reader"
 version = "0.0.1"
 dependencies = [
- "beonux-common",
+ "beonux-common 0.0.1 (git+https://github.com/beonux/beonux-common?rev=1ad3841)",
  "beonux-preview-core",
  "cairo-rs",
  "field-offset",
@@ -55,7 +60,7 @@ dependencies = [
 [[package]]
 name = "beonux-texts"
 version = "0.0.1"
-source = "git+https://github.com/beonux/beonux-common?rev=1ad3841#1ad3841c5bc1db648f9722492c6a99baf9e4c253"
+source = "git+https://github.com/beonux/beonux-common?rev=cc1f715#cc1f715a9a29208f4f87cf47f157ce60417e5980"
 
 [[package]]
 name = "bitflags"

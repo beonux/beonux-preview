@@ -61,7 +61,7 @@ pub fn about(app: &gtk::Application) {
     assert!(!seen.says("Title"));
     seen.parts::<gtk::ToggleButton>()
         .iter()
-        .find(|button| button.tooltip_text().unwrap() == "About this file, print")
+        .find(|button| name(button.upcast_ref()) == "About this file, print")
         .unwrap()
         .emit_clicked();
     for said in [
