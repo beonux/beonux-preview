@@ -114,8 +114,22 @@ fn a_place_that_cannot_be_is_not_said() {
     assert_eq!(place(90, "N"), Some([90.0, 1.0]));
     assert_eq!(place(91, "N"), None);
     assert_eq!(place(1, "\0"), None);
-    let nothing = Value::List(vec![(1, Value::Text("N")), (2, Value::Three([(1, 0); 3]))]);
-    assert_eq!(about(&photo(&[(PLACE, nothing)])).place, None);
+    // Nothing below the line of a fraction, in the degrees, the minutes and the seconds.
+    for wrong in 0..3 {
+        let mut parts = [(1, 1); 3];
+        parts[wrong].1 = 0;
+        let nothing = Value::List(vec![(1, Value::Text("N")), (2, Value::Three(parts))]);
+        assert_eq!(about(&photo(&[(PLACE, nothing)])).place, None);
+    }
+}
+
+#[test]
+fn a_place_with_two_fractions_is_no_place() {
+    let mut bytes = photo(&[(PLACE, paris("N", "E"))]);
+    let count = [0, 2, 0, 5, 0, 0, 0, 3];
+    let at = bytes.windows(8).position(|eight| eight == count).unwrap();
+    bytes[at + 7] = 2;
+    assert_eq!(about(&bytes).place, None);
 }
 
 #[test]

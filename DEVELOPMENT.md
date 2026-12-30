@@ -7,7 +7,7 @@
 | `make check` | Format, lint and tests of everything but the window | Linux, `libpoppler-glib-dev`, `libgtk-4-dev`, `libheif1` with its AVIF decoder |
 | `make window` | Uses the app as a person would, on a screen that nobody sees | the same, GTK 4.16 or later, xvfb |
 | `make bench` | Fails when a limit of time is passed | Rust |
-| `make coverage` | Names each line that no test reaches | the llvm-tools of Rust |
+| `make coverage` | Names each line that no test reaches, and in `core` each region | the llvm-tools of Rust |
 | `make fuzz` | Sends random bytes to the head of a picture, its tags, and what window and reader say | cargo-fuzz, nightly Rust |
 | `make lean` | Checks the proofs about where pages lie | the Lean toolchain in `proofs/lean-toolchain` |
 | `make install DESTDIR=...` | Builds the app and puts it into a system tree | as `make window` |

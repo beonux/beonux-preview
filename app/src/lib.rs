@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The window of Beonux Preview. Each file gets a window of its own.
 
+#![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
 mod about;

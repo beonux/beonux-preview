@@ -160,10 +160,10 @@ pub fn kind(bytes: &[u8]) -> &'static str {
 }
 
 fn head(bytes: &[u8]) -> Option<Head<'_>> {
-    if bytes.starts_with(PNG) {
-        png(bytes)
+    if let Some(chunks) = bytes.strip_prefix(PNG) {
+        png(chunks)
     } else if bytes.starts_with(JPEG) {
-        jpeg(bytes)
+        jpeg(&bytes[2..])
     } else {
         let tags = Tags::new(bytes)?;
         Some((tags.number(WIDTH)?, tags.number(HEIGHT)?, Some(tags)))
@@ -171,8 +171,7 @@ fn head(bytes: &[u8]) -> Option<Head<'_>> {
 }
 
 /// A PNG is a row of chunks: a length, a name of four letters, the content and a sum of four bytes.
-fn png(bytes: &[u8]) -> Option<Head<'_>> {
-    let mut rest = bytes.get(PNG.len()..)?;
+fn png(mut rest: &[u8]) -> Option<Head<'_>> {
     let mut sides = None;
     let mut tags = None;
     while let Some((length, after)) = rest.split_first_chunk::<4>() {
@@ -182,7 +181,7 @@ fn png(bytes: &[u8]) -> Option<Head<'_>> {
         };
         let Some(content) = after.get(..length) else { break };
         match name {
-            b"IHDR" => sides = Some((big(content)?, big(content.get(4..)?)?)),
+            b"IHDR" => sides = Some((big(content)?, big(&content[4..])?)),
             b"eXIf" => tags = Tags::new(content),
             _ => {}
         }
@@ -197,9 +196,8 @@ fn big(bytes: &[u8]) -> Option<u32> {
 }
 
 /// A JPEG is a row of parts: 255, a number, a length that counts itself, and the content.
-fn jpeg(bytes: &[u8]) -> Option<Head<'_>> {
+fn jpeg(mut rest: &[u8]) -> Option<Head<'_>> {
     let mut tags = None;
-    let mut rest = bytes.get(2..)?;
     loop {
         // More than one 255 may stand in front of a part.
         let [255, after @ ..] = rest else { return None };

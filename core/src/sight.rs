@@ -7,7 +7,7 @@
 
 use crate::ask::{Look, PARTS};
 use crate::text::{Area, under};
-use crate::view::{Column, DOTS, Frame, Part, Place, Size, fit_page, fit_width, step};
+use crate::view::{Column, DOTS, Frame, Lies, Part, Place, Size, fit_page, fit_width, step};
 
 /// How the size is chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,29 +160,34 @@ impl Sight {
     /// Where something on a page lies in the column: left, top, right and bottom.
     #[must_use]
     pub fn lies(&self, page: usize, area: Area) -> Option<[u64; 4]> {
-        let (left, top, ..) = self.column.sheet(page)?;
-        let [a, b, c, d] = area.shown(*self.pages.get(page)?, self.look()).map(u64::from);
+        let ((left, top, ..), size) = self.column.sheet(page).zip(self.pages.get(page))?;
+        let [a, b, c, d] = area.shown(*size, self.look()).map(u64::from);
         Some([a + u64::from(left), b + top, c + u64::from(left), d + top])
     }
 
     /// The page at a point of the window, or the nearest one, and the point on it.
     #[must_use]
     pub fn under(&self, at: [u32; 2]) -> Option<(usize, [u32; 2])> {
+        self.nearest(at).map(|(found, _)| found)
+    }
+
+    /// The same, and where that page lies in the column.
+    fn nearest(&self, at: [u32; 2]) -> Option<((usize, [u32; 2]), Lies)> {
         let [across, down] = self.corner();
         let far = |at: u32, corner: i64| (i64::from(at) - corner).max(0) as u64;
         let (x, y) = (far(at[0], across), far(at[1], down));
         let page = self.column.place(y).page;
-        let (left, top, width, height) = self.column.sheet(page)?;
+        let (sheet, size) = self.column.sheet(page).zip(self.pages.get(page))?;
+        let (left, top, width, height) = sheet;
         let on = |far: u64, start: u64, side: u32| far.saturating_sub(start).min(side.into()) as u32;
         let point = [on(x, left.into(), width), on(y, top, height)];
-        Some((page, under(point, *self.pages.get(page)?, self.look())))
+        Some(((page, under(point, *size, self.look())), sheet))
     }
 
     /// The page at a point of the window and the point on it. Nothing beside the pages.
     #[must_use]
     pub fn on(&self, at: [u32; 2]) -> Option<(usize, [u32; 2])> {
-        let found = self.under(at)?;
-        let (left, top, width, height) = self.column.sheet(found.0)?;
+        let (found, (left, top, width, height)) = self.nearest(at)?;
         let within = |at: u32, corner: i64, start: u64, side: u32| {
             let far = u64::try_from(i64::from(at) - corner)
                 .ok()

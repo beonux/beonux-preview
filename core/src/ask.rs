@@ -100,7 +100,7 @@ pub fn write_part(part: Part) -> Option<[u64; 2]> {
 pub fn read_part([at, sides]: [u64; 2]) -> Option<Part> {
     let corner = |number: u64| (number & ((1 << CORNER) - 1)) as u32;
     let part = Part {
-        page: usize::try_from(at >> (2 * CORNER)).ok()?,
+        page: (at >> (2 * CORNER)) as usize,
         left: corner(at >> CORNER),
         top: corner(at),
         width: (sides >> 32) as u32,

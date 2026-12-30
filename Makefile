@@ -12,8 +12,13 @@ install: app
 	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
 	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 
+# The only code that Rust does not watch over: calls to Poppler and libheif, which are written in C.
+CALLS_INTO_C = reader/src/heif.rs reader/src/links.rs reader/src/places.rs
+
 # The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
 check:
+	@test "$$(echo $$(grep -rl 'allow(unsafe_code)' app core reader fuzz/checks fuzz/fuzz_targets | sort))" = "$(CALLS_INTO_C)" \
+		|| { echo "Only these files may call into C: $(CALLS_INTO_C)"; exit 1; }
 	@python3 scripts/check_names.py
 	@cargo fmt --all --check
 	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
@@ -34,6 +39,7 @@ bench:
 	@cargo bench --locked --workspace
 
 # Random bytes for the head of a picture and for what window and reader say. Needs cargo-fuzz and nightly Rust.
+# `make check` replays what was found.
 fuzz:
 	@for target in numbers photo said; do \
 		cargo +nightly fuzz run $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
@@ -42,6 +48,7 @@ fuzz:
 # Needs the llvm-tools of Rust (rustup component add llvm-tools), or LLVM_BIN.
 coverage:
 	@bash scripts/coverage.sh
+	@python3 scripts/coverage_rust.py beonux-preview-core
 
 # What is proved about the rules, checked by Lean. No gap and no assumption of our own.
 lean:

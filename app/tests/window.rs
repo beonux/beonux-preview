@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The app as a person uses it, in a real GTK on a screen that nobody sees.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![cfg_attr(not(target_os = "linux"), allow(missing_docs))]
 
 #[cfg(not(target_os = "linux"))]

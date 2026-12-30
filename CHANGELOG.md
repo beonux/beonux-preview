@@ -2,6 +2,8 @@
 
 ## [0.0.1] - Unreleased
 
+- ClusterFuzzLite sends random bytes to the head of a picture, its tags, and what window and reader say, for every pull request and each night. `make check` replays the inputs that were kept.
+- Fail when a region of the code in `core` never runs in a test. Error cases that cannot happen are gone.
 - Closing the window no longer stops the program in rare cases, when the reader spoke while the app ended.
 - The design.
 - Where pages lie, how large they are and what the window shows of them, with tests, a benchmark and proofs.

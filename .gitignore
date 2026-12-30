@@ -4,4 +4,3 @@ fuzz/artifacts/
 fuzz/coverage/
 *.swp
 .DS_Store
-fuzz/corpus/

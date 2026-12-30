@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The reader as the window uses it: a process of its own, with files made here.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![cfg_attr(not(target_os = "linux"), allow(missing_docs))]
 
 #[cfg(not(target_os = "linux"))]

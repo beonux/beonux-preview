@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What it costs to lay out a book of 10,000 pages, to scroll in it, to find words on a page and
 //! to read the head of a photo.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![allow(missing_docs)]
 
 use std::cell::RefCell;
