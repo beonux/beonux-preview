@@ -1,0 +1,49 @@
+.PHONY: check window test bench fuzz coverage lean app install
+
+DESTDIR ?=
+PREFIX ?= /usr
+
+app:
+	@cargo build --release --locked -p beonux-preview -p beonux-preview-reader
+
+# The window looks for the reader in libexec.
+install: app
+	@install -Dm0755 target/release/beonux-preview "$(DESTDIR)$(PREFIX)/bin/beonux-preview"
+	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
+	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
+
+# The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
+check:
+	@python3 scripts/check_names.py
+	@cargo fmt --all --check
+	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
+	@cargo clippy --locked --workspace --all-targets -- -D warnings
+	@cargo clippy --manifest-path fuzz/Cargo.toml --locked -- -D warnings
+	@cargo test --locked --workspace --exclude beonux-preview
+
+# The window. Needs GTK 4.16 or later and xvfb, for a screen that nobody sees.
+window:
+	@cargo build --locked -p beonux-preview-reader
+	@GDK_BACKEND=x11 GSK_RENDERER=cairo GSETTINGS_BACKEND=memory GTK_A11Y=none LC_ALL=C.UTF-8 \
+		xvfb-run -a bash scripts/coverage.sh -p beonux-preview
+
+test: check
+
+# Each benchmark has a limit and fails above it.
+bench:
+	@cargo bench --locked --workspace
+
+# Random bytes for the head of a picture and for what window and reader say. Needs cargo-fuzz and nightly Rust.
+fuzz:
+	@for target in numbers photo said; do \
+		cargo +nightly fuzz run $$target -- -max_total_time=20 -max_len=4000 || exit 1; \
+	done
+
+# Needs the llvm-tools of Rust (rustup component add llvm-tools), or LLVM_BIN.
+coverage:
+	@bash scripts/coverage.sh
+
+# What is proved about the rules, checked by Lean. No gap and no assumption of our own.
+lean:
+	@! grep -rnwE 'sorry|admit|axiom|native_decide' proofs --include='*.lean' --exclude-dir=.lake
+	@PATH="$$HOME/.elan/bin:$$PATH" bash -c 'cd proofs && lake build'

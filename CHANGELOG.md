@@ -1,0 +1,16 @@
+# Changelog
+
+## [0.0.1] - Unreleased
+
+- The design.
+- Where pages lie, how large they are and what the window shows of them, with tests, a benchmark and proofs.
+- The locked process that draws the pages of a PDF, turned and at any size.
+- PDF files with a password, also one with accents.
+- Pictures: PNG, JPEG and TIFF, upright however the camera was held, up to 100 million points.
+- The window: open, turn pages, enlarge, rotate and type a password, in light and dark, in English and French.
+- Information: name, size, kind, title, author, day, camera and place.
+- Links inside a PDF, and links to websites after a question that shows the whole address. Links to files and programs never open.
+- Printing through the window of the desktop, and opening the file with another app.
+- Photos of phones (HEIC) and AVIF, through libheif, which is loaded in the locked process and for these files only.
+- An entry for the launcher, and `make install`.
+- Search in the whole file, page by page, and choosing and copying letters by mouse, finger and keyboard.

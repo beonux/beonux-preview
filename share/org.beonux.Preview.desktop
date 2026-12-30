@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+Name[fr]=Aperçu
+Comment=Look at pictures and PDF files
+Comment[fr]=Regarder des images et des fichiers PDF
+Exec=beonux-preview %F
+Icon=beonux-image-viewer
+Categories=Graphics;Office;Viewer;
+MimeType=application/pdf;image/avif;image/heic;image/heif;image/jpeg;image/png;image/tiff;
+Keywords=Picture;Photo;Image;PDF;Document;
+Keywords[fr]=Image;Photo;PDF;Document;
+StartupNotify=true

@@ -1,0 +1,27 @@
+[workspace]
+members = ["app", "core", "reader"]
+# The reader needs Linux and poppler, and the app GTK 4.16. The arithmetic runs anywhere.
+default-members = ["core"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/beonux/beonux-preview"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
