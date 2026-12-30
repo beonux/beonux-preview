@@ -1,23 +1,97 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# beonux-preview
+<p align="center">
+  <img src="https://cloudcdn.pro/beonux-icons/v1/logos/beonux-icons.svg" alt="Beonux b logo" width="128" />
+</p>
 
-Look at pictures and PDF files, in Beonux and on other Linux desktops.
+<h1 align="center">beonux-preview</h1>
 
-**In preparation.** The window opens PNG, JPEG, TIFF, HEIC and AVIF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. It finds words in the whole file and copies letters from a page. It shows what a file says about itself, prints through the desktop, and asks before it opens a link, with the whole address. No Beonux image has the app yet. [The design](docs/DESIGN.md) lists the steps.
+<p align="center">
+  Look at pictures and PDF files, in Beonux and on other Linux desktops. In preparation.
+</p>
 
-It will not change files, fill in forms or run what is inside a PDF.
+<p align="center">
+  <a href="https://github.com/beonux/beonux-preview/actions"><img src="https://img.shields.io/github/actions/workflow/status/beonux/beonux-preview/ci.yml?style=for-the-badge&amp;logo=github" alt="Build" height="28" /></a>
+  <a href="https://github.com/beonux/beonux-preview/tree/main"><img src="https://img.shields.io/badge/source-v0.0.1-fc8d62?style=for-the-badge&amp;logo=github" alt="Source v0.0.1" height="28" /></a>
+  <a href="DEVELOPMENT.md"><img src="https://img.shields.io/badge/docs-guide-4349C8?style=for-the-badge&amp;labelColor=555555&amp;logo=readthedocs" alt="Docs" height="28" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/beonux/beonux-preview"><img src="https://img.shields.io/ossf-scorecard/github.com/beonux/beonux-preview?style=for-the-badge&amp;label=OpenSSF%20Scorecard&amp;logo=openssf" alt="OpenSSF Scorecard" height="28" /></a>
+  <a href="https://www.bestpractices.dev/projects/19071"><img src="https://img.shields.io/cii/percentage/19071?style=for-the-badge&amp;label=OpenSSF%20Best%20Practices&amp;logo=openssf" alt="OpenSSF Best Practices" height="28" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg?style=for-the-badge" alt="License: GPL-3.0-or-later" height="28" /></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/Rust-1.92-93450a.svg?style=for-the-badge&amp;logo=rust" alt="Rust 1.92 or later" height="28" /></a>
+</p>
 
-## Checks
+<p align="center">
+  There is no demo yet: the app is in preparation, and its pictures come with the first release.
+</p>
 
-`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other. On an Apple computer, 29 December 2026, laying out 10,000 pages took 22 microseconds, and finding what is seen after a scroll took 56 ns.
+---
 
-`make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
+## Contents
 
-- The window shows exactly what a page and its frame have in common.
-- A part is never larger than the window, however large the page is.
-- Pages never touch each other.
-- A place that is kept never lies outside its page.
+**Getting started**
+
+- [Install](#install)
+- [Requirements](#requirements)
+- [Quick Start](#quick-start)
+
+**The beonux-preview ecosystem**
+
+- [The beonux-preview ecosystem](#the-beonux-preview-ecosystem)
+
+**Reference**
+
+- [Capabilities at a glance](#capabilities-at-a-glance)
+- [Ecosystem comparison](#ecosystem-comparison)
+- [Benchmarks](#benchmarks)
+- [Features](#features)
+- [Configuration](#configuration)
+- [Examples](#examples)
+
+**Operational**
+
+- [When not to use beonux-preview](#when-not-to-use-beonux-preview)
+- [Development](#development)
+- [Security](#security)
+- [Documentation](#documentation)
+- [Stability guarantees](#stability-guarantees)
+- [License](#license)
+
+---
+
+## Install
+
+**In preparation.** There is no package yet, and no Beonux image has the app. You can build it on Linux:
+
+```sh
+git clone --branch feat/v0.0.1 https://github.com/beonux/beonux-preview.git
+cd beonux-preview
+make app
+sudo make install
+```
+
+`make install` puts the app, its reader and its entry for the launcher under `/usr`.
+
+---
+
+## Requirements
+
+- Linux 6.2 or later. On an older one no file opens, because the lock around the reader is missing.
+- GTK 4.16 or later (`libgtk-4-dev`) and poppler (`libpoppler-glib-dev`).
+- `libheif1` for HEIC photos, with its decoder for AVIF.
+- Rust 1.92 or later to build it.
+
+---
+
+## Quick Start
+
+```sh
+beonux-preview holiday.jpg
+beonux-preview ticket.pdf
+```
+
+Or start it from the launcher and press Ctrl and O to open a file. Ctrl and F searches the whole file.
+
+---
 
 ## The beonux-preview ecosystem
 
@@ -52,6 +126,129 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 | [beonux-press](https://github.com/beonux/beonux-press) | Pictures, artwork and facts for reviewers. | Project |
 | [beonux-i18n](https://github.com/beonux/beonux-i18n) | The words of every translation, their style rules and one check. | Project |
 | [.github](https://github.com/beonux/.github) | The page of the organisation and the rules of the community. | Project |
+
+---
+
+## Capabilities at a glance
+
+| Area | Capability | Status |
+| :--- | :--- | :--- |
+| Pictures | PNG, JPEG, TIFF, HEIC and AVIF, upright however the camera was held | Works in the tests |
+| PDF | Pages of any size, also in a file with a password | Works in the tests |
+| Reading | Turn pages, enlarge and rotate by mouse, touch and keyboard | Works in the tests |
+| Text | Find words in the whole file, and copy letters from a page | Works in the tests |
+| Information | What a file says about itself, such as its title or the camera | Works in the tests |
+| Links | Asks before it opens one, with the whole address | Works in the tests |
+| Printing | Through the window of the desktop | Works in the tests |
+| Languages | English and French | Works in the tests |
+| In Beonux | Opened from Files | Not yet: no Beonux image has the app |
+
+---
+
+## Ecosystem comparison
+
+There is no comparison yet: nobody has measured Preview against another app. [The design](docs/DESIGN.md) says what it leaves out on purpose.
+
+---
+
+## Benchmarks
+
+| Scenario | Result | Environment |
+| :--- | ---: | :--- |
+| Lay out 10,000 pages | 22 microseconds | Apple computer, 29 December 2026 |
+| Find what is seen after a scroll | 56 ns | Apple computer, 29 December 2026 |
+| Memory with a PDF of 40 pages | 118 MB for the window and 22 MB for the reader | Virtual machine without a graphics card, 29 December 2026 |
+
+The memory is 20 MB above our [limit](docs/DESIGN.md#limits) of 120 MB. `make bench` fails when a limit of time is passed.
+
+---
+
+## Features
+
+### Two programs, one of them locked in
+
+The window never reads your file. It hands the open file to a second program, the reader, which locks itself in before it reads the first byte. A damaged file can then stop the reader, but it reaches no other file, no network and no other program.
+
+### Pictures and PDF files
+
+The window opens PNG, JPEG, TIFF, HEIC and AVIF pictures and PDF files, also those with a password. It turns pages, enlarges and rotates them, by mouse, touch and keyboard, in English and French. It finds words in the whole file and copies letters from a page.
+
+### Before something leaves the window
+
+It shows what a file says about itself, prints through the desktop, and asks before it opens a link, with the whole address. It sends nothing to the internet by itself. A place in a photo is shown as text, never on a map.
+
+---
+
+## Configuration
+
+There are no settings. The app follows the desktop between light and dark, and between English and French.
+
+| Keys | What they do |
+| :--- | :--- |
+| Ctrl and O | Open a file |
+| Ctrl and F | Search |
+| Ctrl with plus, minus or 0 | Larger, smaller, or as it was |
+| Ctrl and R | Rotate |
+| Ctrl and I | Show what the file says about itself |
+| Ctrl and P | Print |
+| Ctrl and W | Close the window |
+
+---
+
+## Examples
+
+Preview is an app, so there is no code to copy. Its tests make their own files and use it as a person would: [reader/tests/reader.rs](reader/tests/reader.rs) opens PDF files that are turned, cut and changed.
+
+---
+
+## When not to use beonux-preview
+
+- **To change a file.** It will not change files, fill in forms or run what is inside a PDF. Your file stays as it is.
+- **For a film or a page of the web.** It shows pictures and PDF files only.
+- **To look through all your pictures.** It shows one file in one window, without a list.
+- **For work that cannot wait.** It is in preparation.
+
+---
+
+## Development
+
+[DEVELOPMENT.md](DEVELOPMENT.md) lists each command and what it needs. [The design](docs/DESIGN.md) lists the steps.
+
+`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other.
+
+`make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
+
+- The window shows exactly what a page and its frame have in common.
+- A part is never larger than the window, however large the page is.
+- Pages never touch each other.
+- A place that is kept never lies outside its page.
+
+---
+
+## Security
+
+The reader is locked in with [beonux-common](https://github.com/beonux/beonux-common). The [threat model](docs/THREAT_MODEL.md) names each threat, what stops it, and what is not stopped: a fault in Linux itself, for one.
+
+Report vulnerabilities according to [`SECURITY.md`](SECURITY.md).
+
+---
+
+## Documentation
+
+- [The design](docs/DESIGN.md): what must hold, the limits and the steps
+- [Architecture](docs/ARCHITECTURE.md): the two programs and how a file is opened
+- [Threat model](docs/THREAT_MODEL.md): what it protects against, and what not
+- [Development](DEVELOPMENT.md): the commands
+- [Contributing](CONTRIBUTING.md) and [support](SUPPORT.md)
+- [Changelog](CHANGELOG.md)
+
+---
+
+## Stability guarantees
+
+This is `0.0.1`, before its first release. What the app does may change before `1.0.0`, and the [changelog](CHANGELOG.md) says how.
+
+---
 
 ## License
 
