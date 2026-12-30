@@ -207,10 +207,13 @@ pub fn no_print(app: &gtk::Application) {
     let seen = Seen::open(app, "Long.pdf", &drawn(&vec![page; 400]));
     seen.wait_for("1 of 400");
     act(&seen, "print");
-    // One question and not two: a fast computer may prepare the rest between them.
+    // What a person reads, and not what the sheet knows: a fast computer may be a page further already.
     until("it says how far it is", || {
-        let page = sheet(&seen).printing().unwrap_or(0);
-        page > 5 && seen.says(&format!("{} of 400", page + 1))
+        let labels = seen.parts::<gtk::Label>();
+        let mut pages = labels
+            .iter()
+            .filter_map(|label| label.text().strip_suffix(" of 400")?.parse().ok());
+        pages.any(|page: usize| page > 5)
     });
     seen.press("Stop");
     assert_eq!((papers(), sheet(&seen).printing()), (0, None));
