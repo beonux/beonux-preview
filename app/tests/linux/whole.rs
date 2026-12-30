@@ -234,8 +234,48 @@ pub fn no_print(app: &gtk::Application) {
         std::fs::remove_file(name(number)).unwrap();
     }
     // A disk without room, as Linux offers one for tests.
-    sheet(&seen).print(std::fs::File::options().write(true).open("/dev/full").unwrap());
+    sheet(&seen).print(
+        std::fs::File::options().write(true).open("/dev/full").unwrap(),
+        u64::MAX,
+    );
     seen.wait_for("The pages could not be prepared");
     seen.press("Close");
+    seen.close(app);
+}
+
+/// Whoever says the links of a page again and again fills no memory with them: the last ones count.
+pub fn said_twice(app: &gtk::Application) {
+    let seen = Seen::open(app, "Any.pdf", hostile::LINKS_TWICE.as_bytes());
+    seen.wait_for("1 of 3");
+    let sheet = sheet(&seen);
+    let middle = || (f64::from(sheet.width()) / 2.0, f64::from(sheet.height()) / 2.0);
+    until("the links are there", || {
+        sheet.hover(middle());
+        sheet.cursor().and_then(|cursor| cursor.name()).as_deref() == Some("pointer")
+    });
+    sheet.release(false, 1, middle());
+    until("a page is shown", || !seen.says("1 of 3"));
+    assert!(
+        seen.says("3 of 3"),
+        "the links that were said last are the ones that are kept"
+    );
+    seen.close(app);
+}
+
+/// Paper that does not end stops at the room that it was given.
+pub fn long_paper(app: &gtk::Application) {
+    const ROOM: u64 = 5 << 20;
+    let seen = Seen::open(app, "Any.pdf", hostile::LONG_PAPER.as_bytes());
+    seen.wait_for("1 of 3");
+    let (mut read, write) = std::io::pipe().unwrap();
+    let count = std::thread::spawn(move || std::io::copy(&mut read, &mut std::io::sink()).unwrap());
+    let sheet = sheet(&seen);
+    sheet.print(std::fs::File::from(std::os::fd::OwnedFd::from(write)), ROOM);
+    until("it has stopped", || sheet.printing().is_none());
+    assert!(
+        count.join().unwrap() <= ROOM,
+        "no more was written than there was room for"
+    );
+    seen.wait_for("The pages could not be prepared");
     seen.close(app);
 }

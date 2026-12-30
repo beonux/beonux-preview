@@ -5,6 +5,7 @@
 - ClusterFuzzLite sends random bytes to the head of a picture, its tags, and what window and reader say, for every pull request and each night. `make check` replays the inputs that were kept.
 - Fail when a region of the code in `core` never runs in a test. Error cases that cannot happen are gone.
 - Closing the window no longer stops the program in rare cases, when the reader spoke while the app ended.
+- A page keeps one list of links, however often the reader says them, and the file for the printer gets at most half of the free room.
 - The design.
 - Where pages lie, how large they are and what the window shows of them, with tests, a benchmark and proofs.
 - The locked process that draws the pages of a PDF, turned and at any size.

@@ -456,6 +456,8 @@ mod linux {
             seen.wait_for("It is damaged, or it is neither a picture nor a PDF.");
             seen.close(app);
         }
+        whole::said_twice(app);
+        whole::long_paper(app);
         let seen = Seen::open(app, "Any.pdf", hostile::SILENT.as_bytes());
         seen.wait_for("Opening…");
         assert!(seen.button("Open…").is_sensitive(), "another file can be opened");

@@ -4,12 +4,17 @@
 use std::fs::File;
 use std::io::Read;
 use std::os::fd::OwnedFd;
+use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
 use beonux_common::handover::words::{Bytes, Order, Picture, Piece, Points};
 use beonux_common::handover::{Reader, received};
-use beonux_preview_core::ask::{ABOUT, COUNT, DRAW, LETTERS, LINKS, PAPER, SIZES, TEXT, write_head, write_sizes};
+use beonux_preview_core::ask::{
+    ABOUT, COUNT, DRAW, LETTERS, LINKS, PAPER, PRINT, SIZES, TEXT, write_head, write_sizes,
+};
+use beonux_preview_core::link::{self, Link, To};
+use beonux_preview_core::text::Area;
 use beonux_preview_core::view::Size;
 
 use super::{Seen, pdf, until};
@@ -24,6 +29,10 @@ pub const WRONG_PART: &str = "part";
 pub const WRONG_LETTERS: &str = "text";
 /// It hands over the links of a page that nobody asked for.
 pub const WRONG_LINKS: &str = "link";
+/// It hands over the links of the right page twice. First they lead to page 2, and then to page 3.
+pub const LINKS_TWICE: &str = "both";
+/// It writes 64 MB of paper for a page.
+pub const LONG_PAPER: &str = "roll";
 /// What it says about the file cannot be read, and it sends paper that nobody wants.
 pub const WRONG_FACTS: &str = "fact";
 /// It says nothing and never ends.
@@ -54,6 +63,23 @@ pub fn main() {
             send(&reader, ABOUT, &[7]);
             thread::sleep(Duration::from_secs(60));
         }
+        LINKS_TWICE | LONG_PAPER => {
+            reader.note(0, COUNT, 3).unwrap();
+            send(&reader, SIZES, &write_sizes(&[Size::new(60_000, 80_000); 3]));
+            let mut turn = 0;
+            // One thread only listens, as it hears which places are free again.
+            let (tell, told) = channel();
+            thread::spawn(move || while orders.hear().is_ok_and(|order| tell.send(order).is_ok()) {});
+            for order in told {
+                match order {
+                    Order::Turn(new) => turn = new,
+                    Order::Note { about: DRAW, value } => draw(&reader, turn, [(value >> 32) as u32, value as u32]),
+                    Order::Note { about: LETTERS, value } => letters_and_links(&reader, turn, value as usize),
+                    Order::Note { about: PRINT, .. } => long_paper(&reader, turn),
+                    _ => {}
+                }
+            }
+        }
         WRONG_PART | WRONG_LETTERS | WRONG_LINKS => {
             reader.note(0, COUNT, 1).unwrap();
             send(&reader, SIZES, &write_sizes(&[Size::new(60_000, 80_000)]));
@@ -77,6 +103,28 @@ pub fn main() {
         }
         _ => thread::sleep(Duration::from_secs(60)),
     }
+}
+
+/// 64 MB of one page, and then the end.
+fn long_paper(reader: &Reader, turn: u32) {
+    let sheet = [&write_head(0, true)[..], &[b' '; 1 << 19]].concat();
+    (0..128).for_each(|_| send_in(reader, turn, PAPER, &sheet));
+    send_in(reader, turn, PAPER, &write_head(0, false));
+}
+
+/// The whole page is a link, and it is said twice.
+fn letters_and_links(reader: &Reader, turn: u32, page: usize) {
+    let area = Area {
+        left: 0,
+        top: 0,
+        right: 60_000,
+        bottom: 80_000,
+    };
+    for to in [1, 2] {
+        let to = To::Page(to);
+        send_in(reader, turn, LINKS, &link::write(page, &[Link { area, to }]));
+    }
+    send_in(reader, turn, TEXT, &write_head(page, false));
 }
 
 fn send(reader: &Reader, about: u8, bytes: &[u8]) {

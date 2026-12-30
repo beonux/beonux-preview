@@ -80,9 +80,9 @@ impl Window {
             return;
         }
         match Paper::new() {
-            Ok((paper, file)) => {
+            Ok((paper, file, room)) => {
                 self.paper.replace(Some(paper));
-                self.sheet.print(file);
+                self.sheet.print(file, room);
                 self.update();
             }
             Err(_) => self.no_room(),

@@ -22,12 +22,14 @@ The border runs between the reader and the window. [Figure 1 of the architecture
 | T8 | A link starts a program or opens a file | Only `https`, `http` and `mailto` open | [link.rs](../core/src/link.rs) |
 | T9 | Another program learns the password | It goes through a pipe, not as a word of the command | [book.rs](../app/src/book.rs) |
 | T10 | A package from outside brings something bad | Versions and commits are pinned, and `cargo deny` checks them | [Cargo.lock](../Cargo.lock), [deny.toml](../deny.toml) |
+| T11 | A hostile reader says things again and again, or writes paper without an end, and fills the memory or the disk | A page has one list of links, and the last one counts. The file for the printer gets at most half of the free room | `said_twice` and `long_paper` in [whole.rs](../app/tests/linux/whole.rs) |
 
 ## What is not stopped
 
 - **The processor.** A reader that was taken over can use it until the window is closed.
 - **Faults in poppler, cairo and libheif.** They are C and C++ code. The lock is there because they may have some.
 - **Linux itself.** A fault in the kernel is a way out of the lock.
+- **The file for the printer.** The locked reader writes it, and the printing system reads it, outside of the lock. A person who does not trust a document should not print it.
 - **A crash while printing.** The file for the printer is then left in the folder for temporary files, readable by this person only ([paper.rs](../app/src/paper.rs)).
 - **What a page says.** A document can lie, and so can the name of a real address.
 - **An older Linux.** Without Landlock 3, which came with Linux 6.2, no file opens.
