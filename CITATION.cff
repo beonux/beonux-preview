@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+cff-version: 1.2.0
+title: beonux-preview
+message: >-
+  If you refer to beonux-preview in research or writing, please cite it
+  with these details.
+type: software
+authors:
+  - given-names: Sebastien
+    family-names: Rousseau
+    email: sebastienrousseau@users.noreply.github.com
+repository-code: https://github.com/beonux/beonux-preview
+url: https://github.com/beonux/beonux-preview
+abstract: >-
+  Shows a picture or a PDF in one window. A process of its own reads the
+  file, and locks itself in first.
+keywords:
+  - linux
+  - pdf
+  - image-viewer
+  - gtk4
+  - beonux
+license: GPL-3.0-or-later
+version: 0.0.1
