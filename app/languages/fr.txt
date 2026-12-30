@@ -62,3 +62,5 @@ Page {} of {}, {} % = Page {} sur {}, {} %
 {} of {} or more = {} sur {} ou plus
 {} of {} = {} sur {}
 {} % = {} %
+About this file = À propos de ce fichier
+App menu = Menu de l’app

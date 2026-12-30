@@ -58,3 +58,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: rustup component add llvm-tools
       - run: make window
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked cargo-deny --version =0.20.2
+      # A known fault, a withdrawn crate, another licence or another source stops here.
+      - run: cargo deny --all-features check

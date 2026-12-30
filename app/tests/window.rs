@@ -38,11 +38,11 @@ mod linux {
         std::os::unix::fs::symlink(reader, &beside).unwrap();
         // `run` owns the main loop as long as the app lives. Here nothing runs, so it is owned here.
         let work = glib::MainContext::default();
-        let _owner = work.acquire().unwrap();
+        let owner = work.acquire().unwrap();
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 23] = [
+        let tries: [(&str, Try); 24] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", room_for_a_finger),
@@ -57,6 +57,7 @@ mod linux {
             ("without a reader the window says so", no_reader),
             ("the program itself starts", program),
             ("the panel says what is known about the file", whole::about),
+            ("the Beonux symbol opens the menu of the file", menu),
             ("a photo says its day and its place", whole::photo),
             ("a link shows where it leads before it opens", whole::links),
             ("the keys reach every link", whole::link_keys),
@@ -74,6 +75,8 @@ mod linux {
             attempt(&app);
             println!("ok    {name}");
         }
+        drop(owner);
+        hostile::a_reader_is_heard_when_nobody_owns_the_loop(&app);
     }
 
     /// Let GTK work until this holds.
@@ -97,6 +100,12 @@ mod linux {
             child = widget.next_sibling();
         }
         found
+    }
+
+    /// What a button is called. The menu has its name on the part around its button.
+    fn name(button: &gtk::Button) -> glib::GString {
+        let around = || button.parent()?.tooltip_text();
+        button.tooltip_text().or_else(around).unwrap()
     }
 
     struct Seen(gtk::Window);
@@ -169,6 +178,27 @@ mod linux {
             self.0.close();
             until("the window is closed", || app.windows().is_empty());
         }
+    }
+
+    fn menu(app: &gtk::Application) {
+        let seen = Seen::open(app, "menu.pdf", &pdf(1));
+        until("the bar is there", || !seen.parts::<gtk::MenuButton>().is_empty());
+        let bee = seen.parts::<gtk::MenuButton>().remove(0);
+        let place = bee.compute_bounds(&seen.0).unwrap();
+        assert!(place.x() < 21.0 && place.y() < 21.0, "top left: {place:?}");
+        bee.popup();
+        let popover = bee.popover().unwrap();
+        let rows: Vec<gtk::Button> = all(popover.upcast_ref())
+            .into_iter()
+            .filter_map(|part| part.downcast().ok())
+            .collect();
+        let does: Vec<_> = rows.iter().filter_map(|row| row.action_name()).collect();
+        assert_eq!(does, ["win.open", "win.print", "win.about"]);
+        assert!(rows.iter().all(|row| row.is_sensitive()));
+        rows[2].emit_clicked();
+        until("the panel about the file", || seen.says("Print…"));
+        assert!(!bee.is_active(), "the menu is closed again");
+        seen.close(app);
     }
 
     /// A PDF whose pages have a red upper half and a blue lower one.
@@ -249,7 +279,7 @@ mod linux {
         let buttons = seen.parts::<gtk::Button>();
         assert_eq!(buttons.len(), 9);
         for button in buttons {
-            let name = button.tooltip_text().unwrap();
+            let name = name(&button);
             // With its padding, which `width` leaves out.
             let edge = button.compute_bounds(&seen.0).unwrap();
             assert!(edge.width() >= 44.0 && edge.height() >= 44.0, "{name}: {edge:?}");

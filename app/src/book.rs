@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::io::{Result, Seek, Write, pipe};
 use std::os::fd::OwnedFd;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use beonux_common::handover::{Handover, Remote, Window, hand};
@@ -39,7 +39,7 @@ impl Book {
         let password = password.as_bytes();
         write.write_all(&password[..password.len().min(PASSWORD)])?;
         drop(write);
-        let mut command = Command::new(program()?);
+        let mut command = Command::new(reader_of(&std::env::current_exe()?));
         command.args([PLACES.to_string(), PLACE.to_string()]);
         let all: Vec<OwnedFd> = [file.into(), read.into()].into_iter().chain(files).collect();
         hand(&mut command, all);
@@ -91,13 +91,27 @@ impl Drop for Book {
     }
 }
 
-/// The reader beside this program, as cargo builds it, or the one of the system.
-fn program() -> Result<PathBuf> {
+/// The reader beside this program, as cargo builds it, or the one that was installed with it.
+fn reader_of(program: &Path) -> PathBuf {
     const NAME: &str = "beonux-preview-reader";
-    let beside = std::env::current_exe()?.with_file_name(NAME);
-    Ok(if beside.is_file() {
-        beside
-    } else {
-        ["/usr/libexec", NAME].iter().collect()
-    })
+    let beside = program.with_file_name(NAME);
+    if beside.is_file() {
+        return beside;
+    }
+    let prefix = program.parent().and_then(Path::parent);
+    prefix.unwrap_or(program).join("libexec").join(NAME)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_reader_is_found_where_make_put_it() {
+        for prefix in ["/usr", "/usr/local", "/home/ana/.local"] {
+            let program = Path::new(prefix).join("bin/beonux-preview");
+            let reader = Path::new(prefix).join("libexec/beonux-preview-reader");
+            assert_eq!(reader_of(&program), reader);
+        }
+    }
 }
