@@ -10,7 +10,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "7886417ac6b974d15913a30d31dfcf4951b56a4a" }
+beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "b2aaa3e45702b0ebc551ed60681978ae33b028d5" }
 beonux-preview-core = { path = "../core" }
 cairo = { package = "cairo-rs", version = "0.22", features = ["pdf"] }
 gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_6"] }

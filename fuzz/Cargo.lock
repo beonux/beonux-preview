@@ -11,7 +11,7 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 [[package]]
 name = "beonux-common"
 version = "0.0.1"
-source = "git+https://github.com/beonux/beonux-common?rev=7886417ac6b974d15913a30d31dfcf4951b56a4a#7886417ac6b974d15913a30d31dfcf4951b56a4a"
+source = "git+https://github.com/beonux/beonux-common?rev=b2aaa3e45702b0ebc551ed60681978ae33b028d5#b2aaa3e45702b0ebc551ed60681978ae33b028d5"
 
 [[package]]
 name = "beonux-preview-core"
