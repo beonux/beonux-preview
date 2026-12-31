@@ -8,9 +8,9 @@ Preview shows a picture or a PDF. It never changes the file, and it sends nothin
 
 Press a file in Files, choose Open in Preview, or press Ctrl and O. Each file has a window of its own.
 
-It shows PNG, JPEG, TIFF, HEIC and AVIF pictures, and PDF files. A photo stands upright however the camera was held.
+It shows PNG, JPEG, TIFF, HEIC and AVIF pictures, and PDF files. A photo stands upright, however you held the camera.
 
-A PDF can be locked with a password. Preview asks for it, and does not keep it.
+Some PDFs have a password. Preview asks for it, and does not keep it.
 
 ## Look around
 
@@ -28,7 +28,7 @@ The bar says which page you see and how large it is. At 100 % a point of a pictu
 
 Press Ctrl and F and type. The search begins at the page that you see and goes through the whole file. The arrows beside the field lead to the next place and the one before. Escape ends the search.
 
-A page that was scanned is a picture. It has no letters, so nothing is found on it.
+A page from a scanner is a picture. It has no letters, so the search finds nothing on it.
 
 ## Copy words
 
@@ -36,13 +36,19 @@ Draw over the letters with the mouse, or rest a finger on a word and then move i
 
 ## Links
 
-A link to another page is followed at once. For a website or a mail address Preview first shows the whole address and the name of the computer that it leads to. It opens only when you press Open.
+A link to another page takes you there at once. For a website or a mail address, Preview first shows the whole address. It also names the computer that the address leads to. It opens only when you press Open.
 
-Links that would start a program or open a file on this computer are left out. Ctrl and L goes from link to link without a mouse.
+Preview leaves out links that would start a program or open a file on this computer. Ctrl and L goes from link to link without a mouse.
 
 ## About the file, and printing
 
-The button with the letter i, or Ctrl and I, shows what the file says about itself: its name, size and kind, the title and author of a PDF, or the camera, day and place of a photo. The place is shown as numbers and never on a map. Everybody who gets the photo can read them too.
+The button with the letter i, or Ctrl and I, shows what the file says about itself:
+
+- its name, size and kind
+- the title and author of a PDF
+- the camera, day and place of a photo
+
+The place stands there as numbers, never on a map. Everybody who gets the photo can read them too.
 
 The same panel has Print, and Open with another app.
 
@@ -75,4 +81,4 @@ The same panel has Print, and Open with another app.
 - **No file opens at all.** Linux is older than 6.2. Preview needs its lock and does not work without it.
 - **A very large picture stays closed.** The limit is 100 million points.
 
-Nothing is kept: Preview has no settings and no list of the files that you opened.
+Preview keeps nothing. It has no settings and no list of the files that you opened.

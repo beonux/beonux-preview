@@ -248,6 +248,7 @@ fn paint(from: &[u8], row: usize, [width, height]: [c_int; 2]) -> Result<ImageSu
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::process::Command;
 
     use super::{Limits, POINTS, lower, unpack};
@@ -260,12 +261,40 @@ mod tests {
         assert_eq!((photo.width, photo.height), (40, 30));
     }
 
+    /// The folders where a distribution keeps the decoders of libheif. On Debian all of them are such files.
+    fn decoders() -> impl Iterator<Item = PathBuf> {
+        let kept = ["/usr/lib", "/usr/lib64"].map(PathBuf::from);
+        let below = std::fs::read_dir("/usr/lib")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path());
+        let folders = kept
+            .into_iter()
+            .chain(below)
+            .flat_map(|folder| ["libheif", "libheif/plugins"].map(|name| folder.join(name)));
+        let files = folders
+            .filter_map(|folder| std::fs::read_dir(folder).ok())
+            .flatten()
+            .flatten();
+        files
+            .map(|entry| entry.path())
+            .filter(|file| file.extension().is_some_and(|end| end == "so"))
+    }
+
     /// On Arch Linux libheif has decoders whose libraries are not always there. It says so at its start, and the
     /// others still work.
     #[test]
     fn a_decoder_that_cannot_be_loaded_keeps_no_photo_closed() {
         let folder = std::env::temp_dir().join(format!("beonux-preview-decoders-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
+        for file in decoders() {
+            let link = folder.join(file.file_name().unwrap());
+            // One folder can have two names, as /usr/lib64 often is /usr/lib.
+            if !link.exists() {
+                std::os::unix::fs::symlink(file, link).unwrap();
+            }
+        }
         std::fs::write(folder.join("libheif-broken.so"), "no library").unwrap();
         let mut again = Command::new(std::env::current_exe().unwrap());
         again.args(["--exact", "heif::tests::a_photo_is_unpacked"]);
