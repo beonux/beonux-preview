@@ -33,7 +33,7 @@
   report gets an answer within 14 days.
 - `make uninstall`, and a [page](docs/packaging.md) for those who package the app for a distribution.
 - Buttons, fields, choices and switches are the ones that all apps of Beonux share, as `docs/CONTROLS.md` of beonux-common says.
-- ClusterFuzzLite sends random bytes to the head of a picture, its tags, and what window and reader say, for every pull request and each night. `make check` replays the inputs that were kept.
+- ClusterFuzzLite sends random bytes to the head of a picture, its tags, and what window and reader say, for every pull request, and each night from the first release on. `make check` replays the inputs that were kept.
 - Fail when a region of the code in `core` never runs in a test. Error cases that cannot happen are gone.
 - Closing the window no longer stops the program in rare cases, when the reader spoke while the app ended.
 - A mail link that names more than one person is no link, and a pipe with the name of a picture no longer makes the window wait.
