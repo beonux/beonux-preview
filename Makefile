@@ -1,4 +1,4 @@
-.PHONY: check window test bench fuzz coverage lean app install uninstall complexity
+.PHONY: check window test bench fuzz coverage lean app install uninstall complexity dependencies
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -21,7 +21,7 @@ uninstall:
 		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
 		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 
-check:
+check: dependencies
 	@test "$$(echo $$(grep -rl 'allow(unsafe_code)' app core reader fuzz/checks fuzz/fuzz_targets | sort))" = "$(CALLS_INTO_C)" \
 		|| { echo "Only these files may call into C: $(CALLS_INTO_C)"; exit 1; }
 	@python3 scripts/check_names.py
@@ -65,3 +65,7 @@ lean:
 # It needs rust-code-analysis-cli 0.0.25.
 complexity:
 	@python3 -I scripts/complexity_check.py
+
+# Each package from elsewhere has a reason in docs/DEPENDENCIES.md, and the lock files name no more than before.
+dependencies:
+	@python3 -I scripts/dependency_check.py
