@@ -1,4 +1,4 @@
-.PHONY: check window test bench fuzz coverage lean app install uninstall complexity dependencies
+.PHONY: check window test bench fuzz coverage lean app install uninstall complexity dependencies quick verify-install
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -11,16 +11,37 @@ install: app
 	@install -Dm0755 target/release/beonux-preview "$(DESTDIR)$(PREFIX)/bin/beonux-preview"
 	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
 	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
+	@install -Dm0644 man/beonux-preview.1 "$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
+	@install -Dm0644 -t "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" LICENSES/GPL-3.0-or-later.txt
+
+uninstall:
+	@rm -f "$(DESTDIR)$(PREFIX)/bin/beonux-preview" \
+		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
+		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop" \
+		"$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
+	@rm -rf "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview"
+
+# What is installed, the manual page against the help of the program, and that nothing is left behind.
+verify-install:
+	@rm -rf target/stage
+	@$(MAKE) --no-print-directory install DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
+	@python3 -I scripts/check_install.py target/stage
+	@python3 -I scripts/check_manual.py man/beonux-preview.1 target/stage/usr/bin/beonux-preview --help-all
+	@$(MAKE) --no-print-directory uninstall DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
+	@python3 -I scripts/check_install.py target/stage --gone
+
+# What takes a second, before each commit.
+quick:
+	@cargo fmt --all --check
+	@python3 scripts/check_names.py
+	@python3 -I scripts/check_links.py
+	@python3 -I scripts/check_versions.py
+	@python3 -I scripts/dependency_check.py
 
 # The only code that Rust does not watch over: calls to Poppler and libheif, which are written in C.
 CALLS_INTO_C = reader/src/heif.rs reader/src/links.rs reader/src/places.rs
 
 # The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
-uninstall:
-	@rm -f "$(DESTDIR)$(PREFIX)/bin/beonux-preview" \
-		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
-		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
-
 check: dependencies
 	@test "$$(echo $$(grep -rl 'allow(unsafe_code)' app core reader fuzz/checks fuzz/fuzz_targets | sort))" = "$(CALLS_INTO_C)" \
 		|| { echo "Only these files may call into C: $(CALLS_INTO_C)"; exit 1; }

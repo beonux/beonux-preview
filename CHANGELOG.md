@@ -2,6 +2,8 @@
 
 ## [0.0.1] - Unreleased
 
+- `make window` uses none of the apps of the computer. An address in a test could open in a real browser.
+- A [user manual](docs/USER-MANUAL.md), a manual page, the [decisions](docs/adr/README.md), and recipes for Arch, Debian and Ubuntu.
 - `docs/DEPENDENCIES.md` gives the reason for each package from elsewhere, and `make dependencies` fails when one has none. A security
   report gets an answer within 14 days.
 - `make uninstall`, and a [page](docs/packaging.md) for those who package the app for a distribution.

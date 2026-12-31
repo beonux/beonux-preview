@@ -57,9 +57,13 @@ jobs:
       - run: cargo +1.85.1 test --locked -p beonux-preview-core
 
   window:
-    name: The window
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    name: The window (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +74,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: rustup component add llvm-tools
       - run: make window
+      - run: make verify-install
 
   dependencies:
     runs-on: ubuntu-latest

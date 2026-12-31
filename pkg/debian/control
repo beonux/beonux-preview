@@ -1,0 +1,17 @@
+Source: beonux-preview
+Section: graphics
+Priority: optional
+Maintainer: Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+Build-Depends: cargo (>= 1.92) | rustup, libgtk-4-dev (>= 4.16), libpoppler-glib-dev, pkgconf
+Standards-Version: 4.7.2
+Homepage: https://github.com/beonux/beonux-preview
+Rules-Requires-Root: no
+
+Package: beonux-preview
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, libheif1, libheif-plugin-aomdec
+Recommends: libheif-plugin-libde265
+Description: look at pictures and PDF files
+ Preview shows a picture or a PDF, and never changes it. A process of its own
+ reads the file, and gives up the files of the person, the network and other
+ programs before it reads the first byte.

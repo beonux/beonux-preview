@@ -1,0 +1,53 @@
+.\" SPDX-FileCopyrightText: 2026 Sebastien Rousseau and Beonux contributors
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH BEONUX-PREVIEW 1 2026-12-31 "beonux-preview 0.0.1" "User Commands"
+.SH NAME
+beonux-preview \- look at pictures and PDF files
+.SH SYNOPSIS
+.B beonux-preview
+.RI [ OPTION ]
+.RI [ FILE ...]
+.SH DESCRIPTION
+Preview opens one window for each
+.IR FILE :
+a PNG, JPEG, TIFF, HEIC or AVIF picture, or a PDF.
+Without a file it opens a window with a button to choose one.
+It never changes a file and sends nothing to the internet.
+.PP
+A process of its own reads the file.
+It gives up the files of the person, the network and other programs before it reads the first byte.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the options.
+.TP
+.B \-\-help\-all
+Show all options.
+.TP
+.B \-\-help\-gapplication
+Show the options that GTK adds.
+.TP
+.B \-\-gapplication\-service
+Wait without a window.
+This is for the session bus.
+.SH KEYS
+Ctrl and O opens a file, Ctrl and F searches, Ctrl with plus and minus makes it larger and smaller.
+Ctrl and R turns it, Ctrl and I shows what the file says about itself, and Ctrl and P prints.
+.SH FILES
+.TP
+.I /usr/libexec/beonux-preview-reader
+The process that reads the file.
+.PP
+Nothing is kept: there are no settings and no list of files.
+.SH ENVIRONMENT
+.TP
+.BR LC_ALL ", " LC_MESSAGES ", " LANG
+The first one that is set chooses English or French.
+.SH EXIT STATUS
+0 after the last window was closed, 1 when an option is not known.
+.SH NOTES
+It needs Linux 6.2 or later.
+.SH REPORTING BUGS
+https://github.com/beonux/beonux-preview/issues
+.SH SEE ALSO
+The user manual: https://github.com/beonux/beonux-preview/blob/main/docs/USER-MANUAL.md

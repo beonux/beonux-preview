@@ -9,7 +9,6 @@ app/src/window.rs::add_actions cyclomatic=19
 app/src/window.rs::present cyclomatic=11 sloc=84
 app/tests/linux/hostile.rs::main cognitive=20 cyclomatic=29 halstead=35.6712 sloc=66
 app/tests/linux/letters.rs::mouse cyclomatic=11
-app/tests/window.rs lines=515
 core/benches/view.rs::main cyclomatic=12 sloc=82
 core/src/link.rs::out cyclomatic=11
 core/src/link.rs::read cyclomatic=14

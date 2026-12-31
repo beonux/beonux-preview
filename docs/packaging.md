@@ -2,7 +2,7 @@
 
 # For those who package Preview
 
-This page is for the maintainers of a distribution. Preview has no release yet, and nobody packages it but [beonux-core](https://github.com/beonux/beonux-core/blob/main/packages/beonux-preview/PKGBUILD), whose recipe you may copy.
+This page is for the maintainers of a distribution. Preview has no release yet, and nobody packages it but Beonux itself. [`pkg/`](../pkg/) has a recipe for Arch and one for Debian and Ubuntu.
 
 ## Licence
 
@@ -35,8 +35,10 @@ make install DESTDIR="$PWD/package" PREFIX=/usr
 | `PREFIX/bin/beonux-preview` | the window |
 | `PREFIX/libexec/beonux-preview-reader` | the program that opens a file, locked in |
 | `PREFIX/share/applications/org.beonux.Preview.desktop` | the entry for the launcher |
+| `PREFIX/share/man/man1/beonux-preview.1` | the manual page |
+| `PREFIX/share/licenses/beonux-preview/` | the licences |
 
-`make uninstall` takes the same `DESTDIR` and `PREFIX`, and removes exactly these. The app needs no network, no service and no right of its own.
+`make uninstall` takes the same `DESTDIR` and `PREFIX`, and removes exactly these. `make verify-install` tries both and compares the files with this list. The app needs no network, no service and no right of its own.
 
 The window starts the reader from `libexec` beside its own `bin`. A distribution that has no `libexec` must not move it without a change in `app/src/book.rs`. Linux 6.2 or later is needed: on an older one no file opens, because the lock around the reader is missing. Please do not take that lock away; the [threat model](THREAT_MODEL.md) says why.
 
