@@ -25,7 +25,9 @@ uninstall:
 		"$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview" \
 		"$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish" \
 		"$(DESTDIR)$(PREFIX)/share/zsh/site-functions/_beonux-preview"
-	@rm -rf "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview"
+	@rm -f "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview/GPL-3.0-or-later.txt"
+	@# A folder goes only when it is empty: what somebody else put there stays.
+	@rmdir "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" 2>/dev/null || true
 
 # What is installed, the manual page against the help of the program, and that nothing is left behind.
 verify-install:
@@ -34,8 +36,12 @@ verify-install:
 	@python3 -I scripts/check_install.py target/stage
 	@python3 -I scripts/check_manual.py man/beonux-preview.1 target/stage/usr/bin/beonux-preview --help-all
 	@python3 -I scripts/check_completions.py target/stage/usr/bin/beonux-preview
+	@touch target/stage/usr/share/licenses/beonux-preview/of-somebody-else
+	@$(MAKE) --no-print-directory uninstall DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
+	@rm target/stage/usr/share/licenses/beonux-preview/of-somebody-else # it stayed, or this fails
 	@$(MAKE) --no-print-directory uninstall DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
 	@python3 -I scripts/check_install.py target/stage --gone
+	@test ! -e target/stage/usr/share/licenses/beonux-preview
 
 # What takes a second, before each commit.
 quick:

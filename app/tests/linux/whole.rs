@@ -45,6 +45,11 @@ fn open(app: &gtk::Application) -> Seen {
         sheet(&seen).link().is_some()
     });
     seen.wait_for("Open other.example?");
+    let title = seen
+        .parts::<gtk::Label>()
+        .into_iter()
+        .find(|label| label.label() == "Open other.example?");
+    assert_eq!(title.unwrap().accessible_role(), gtk::AccessibleRole::Heading);
     act(&seen, "away");
     seen
 }

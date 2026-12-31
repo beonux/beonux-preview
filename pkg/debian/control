@@ -2,7 +2,7 @@ Source: beonux-preview
 Section: graphics
 Priority: optional
 Maintainer: Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
-Build-Depends: cargo (>= 1.92) | rustup, libgtk-4-dev (>= 4.16), libpoppler-glib-dev, pkgconf, libheif1 <!nocheck>, libheif-plugin-aomdec <!nocheck>
+Build-Depends: cargo (>= 1.92) | rustup, libgtk-4-dev (>= 4.16), libpoppler-glib-dev, pkgconf, libheif1 <!nocheck>, libheif-plugin-aomdec <!nocheck>, python3
 Standards-Version: 4.7.2
 Homepage: https://github.com/beonux/beonux-preview
 Rules-Requires-Root: no
