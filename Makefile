@@ -1,4 +1,4 @@
-.PHONY: check window test bench fuzz coverage lean app install complexity
+.PHONY: check window test bench fuzz coverage lean app install uninstall complexity
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -16,6 +16,11 @@ install: app
 CALLS_INTO_C = reader/src/heif.rs reader/src/links.rs reader/src/places.rs
 
 # The reader needs Linux, libpoppler-glib-dev and libgtk-4-dev. Elsewhere `cargo test` checks the rest.
+uninstall:
+	@rm -f "$(DESTDIR)$(PREFIX)/bin/beonux-preview" \
+		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
+		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
+
 check:
 	@test "$$(echo $$(grep -rl 'allow(unsafe_code)' app core reader fuzz/checks fuzz/fuzz_targets | sort))" = "$(CALLS_INTO_C)" \
 		|| { echo "Only these files may call into C: $(CALLS_INTO_C)"; exit 1; }
