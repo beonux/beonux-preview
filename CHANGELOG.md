@@ -2,6 +2,18 @@
 
 ## [0.0.1] - Unreleased
 
+### Highlights
+
+* **Pictures and PDF in one window**: with the photos of a phone too, where the system can read them.
+* **A locked reader**: a process of its own reads the file, and gives up your files and the network first.
+* **Never changes a file**: it looks, and an information button says what is in it.
+
+### Changes
+
+- A release is described in the layout of the organisation: highlights, changes, checksums. Each package is built, installed,
+  used and taken away on Debian, Ubuntu, Fedora and Arch Linux before a release.
+- `KEYS.asc` has the owner's keys, and `docs/VERIFYING.md` says how to check a commit, a tag and a file with them.
+- bash, fish and zsh offer the options on Tab.
 - `make window` uses none of the apps of the computer. An address in a test could open in a real browser.
 - A [user manual](docs/USER-MANUAL.md), a manual page, the [decisions](docs/adr/README.md), and recipes for Arch, Debian and Ubuntu.
 - `docs/DEPENDENCIES.md` gives the reason for each package from elsewhere, and `make dependencies` fails when one has none. A security

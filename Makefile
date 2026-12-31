@@ -1,4 +1,4 @@
-.PHONY: check window test bench fuzz coverage lean app install uninstall complexity dependencies quick verify-install
+.PHONY: licences check window test bench fuzz coverage lean app install uninstall complexity dependencies quick verify-install
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -13,12 +13,18 @@ install: app
 	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 	@install -Dm0644 man/beonux-preview.1 "$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
 	@install -Dm0644 -t "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" LICENSES/GPL-3.0-or-later.txt
+	@install -Dm0644 completions/beonux-preview.bash "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview"
+	@install -Dm0644 completions/beonux-preview.fish "$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish"
+	@install -Dm0644 completions/_beonux-preview "$(DESTDIR)$(PREFIX)/share/zsh/site-functions/_beonux-preview"
 
 uninstall:
 	@rm -f "$(DESTDIR)$(PREFIX)/bin/beonux-preview" \
 		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
 		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop" \
-		"$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
+		"$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1" \
+		"$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview" \
+		"$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish" \
+		"$(DESTDIR)$(PREFIX)/share/zsh/site-functions/_beonux-preview"
 	@rm -rf "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview"
 
 # What is installed, the manual page against the help of the program, and that nothing is left behind.
@@ -27,6 +33,7 @@ verify-install:
 	@$(MAKE) --no-print-directory install DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
 	@python3 -I scripts/check_install.py target/stage
 	@python3 -I scripts/check_manual.py man/beonux-preview.1 target/stage/usr/bin/beonux-preview --help-all
+	@python3 -I scripts/check_completions.py target/stage/usr/bin/beonux-preview
 	@$(MAKE) --no-print-directory uninstall DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
 	@python3 -I scripts/check_install.py target/stage --gone
 
@@ -90,3 +97,7 @@ complexity:
 # Each package from elsewhere has a reason in docs/DEPENDENCIES.md, and the lock files name no more than before.
 dependencies:
 	@python3 -I scripts/dependency_check.py
+
+# Every file names its licence. It needs reuse 6.3.0.
+licences:
+	@reuse lint --quiet

@@ -2,7 +2,7 @@
 
 # For those who package Preview
 
-This page is for the maintainers of a distribution. Preview has no release yet, and nobody packages it but Beonux itself. [`pkg/`](../pkg/) has a recipe for Arch and one for Debian and Ubuntu.
+This page is for the maintainers of a distribution. Preview has no release yet, and nobody packages it but Beonux itself. [`pkg/`](../pkg/) has recipes for Arch Linux, Fedora, and Debian and Ubuntu. Before each release, CI builds the package on Debian, Ubuntu, Fedora and Arch Linux, installs it, uses it and takes it away.
 
 ## Licence
 
@@ -36,6 +36,7 @@ make install DESTDIR="$PWD/package" PREFIX=/usr
 | `PREFIX/libexec/beonux-preview-reader` | the program that opens a file, locked in |
 | `PREFIX/share/applications/org.beonux.Preview.desktop` | the entry for the launcher |
 | `PREFIX/share/man/man1/beonux-preview.1` | the manual page |
+| `PREFIX/share/bash-completion/completions/`, `PREFIX/share/fish/vendor_completions.d/`, `PREFIX/share/zsh/site-functions/` | what each shell offers on Tab |
 | `PREFIX/share/licenses/beonux-preview/` | the licences |
 
 `make uninstall` takes the same `DESTDIR` and `PREFIX`, and removes exactly these. `make verify-install` tries both and compares the files with this list. The app needs no network, no service and no right of its own.
