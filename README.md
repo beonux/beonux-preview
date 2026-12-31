@@ -63,7 +63,7 @@
 **In preparation.** The app is part of the Beonux image, which has no release yet, and there is no package for other systems. You can build it on Linux:
 
 ```sh
-git clone --branch feat/v0.0.1 https://github.com/beonux/beonux-preview.git
+git clone https://github.com/beonux/beonux-preview.git
 cd beonux-preview
 make app
 sudo make install

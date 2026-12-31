@@ -290,10 +290,8 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         for file in decoders() {
             let link = folder.join(file.file_name().unwrap());
-            // One folder can have two names, as /usr/lib64 often is /usr/lib.
-            if !link.exists() {
-                std::os::unix::fs::symlink(file, link).unwrap();
-            }
+            // One folder can have two names, as /usr/lib64 often is /usr/lib. Then the link is there already.
+            std::os::unix::fs::symlink(file, link).ok();
         }
         std::fs::write(folder.join("libheif-broken.so"), "no library").unwrap();
         let mut again = Command::new(std::env::current_exe().unwrap());
