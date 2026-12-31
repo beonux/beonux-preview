@@ -92,14 +92,23 @@ pub fn search(app: &gtk::Application) {
     seen.close(app);
 }
 
+fn is_on_the_clipboard(seen: &Seen, wanted: &str) {
+    let copied = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let into = std::rc::Rc::clone(&copied);
+    seen.0
+        .clipboard()
+        .read_text_async(gio::Cancellable::NONE, move |words| {
+            into.replace(words.unwrap().unwrap().into());
+        });
+    until("it is on the clipboard", || *copied.borrow() == wanted);
+}
+
 pub fn mouse(app: &gtk::Application) {
     let seen = open(app, &["Beonux Preview"]);
     let sheet = sheet(&seen);
     let controllers = sheet.observe_controllers();
-    let all: Vec<glib::Object> = (0..controllers.n_items())
-        .filter_map(|at| controllers.item(at))
-        .collect();
-    let drag = all.iter().find(|one| one.is::<gtk::GestureDrag>()).unwrap();
+    let mut controllers = controllers.iter::<glib::Object>().flatten();
+    let drag = controllers.find(|one| one.is::<gtk::GestureDrag>()).unwrap();
     let (x, y) = at(&seen, 0.0);
     drag.emit_by_name::<()>("drag-begin", &[&x, &y]);
     assert_eq!(sheet.chosen(), None, "a click chooses nothing");
@@ -116,14 +125,7 @@ pub fn mouse(app: &gtk::Application) {
     let height = || seen.button("Copy").compute_bounds(&seen.0).unwrap().height();
     until("Copy has room for a finger", || height() >= 44.0);
     seen.press("Copy");
-    let copied = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-    let into = std::rc::Rc::clone(&copied);
-    seen.0
-        .clipboard()
-        .read_text_async(gio::Cancellable::NONE, move |words| {
-            into.replace(words.unwrap().unwrap().into());
-        });
-    until("it is on the clipboard", || *copied.borrow() == "Beonux Preview");
+    is_on_the_clipboard(&seen, "Beonux Preview");
     sheet.hover(at(&seen, 0.1));
     assert_eq!(sheet.cursor().unwrap().name().unwrap(), "text");
     // With Shift it goes on from where it began.

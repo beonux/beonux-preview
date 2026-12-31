@@ -10,6 +10,13 @@
 
 ### Changes
 
+- A photo of a phone also opens where one of the decoders of libheif cannot be loaded, as on Arch Linux without the
+  packages that libheif calls optional.
+- On Fedora a password with an accent opens its PDF, and photos of phones open: the reader may read `/usr/lib64`, where
+  Fedora keeps its libraries.
+- [COMPARISON.md](docs/COMPARISON.md) has the steps for people who come from another viewer.
+- Every function is within the limits of the standards: 23 known places over one are gone.
+- CI checks the form of every page.
 - A release is described in the layout of the organisation: highlights, changes, checksums. Each package is built, installed,
   used and taken away on Debian, Ubuntu, Fedora and Arch Linux before a release.
 - `KEYS.asc` has the owner's keys, and `docs/VERIFYING.md` says how to check a commit, a tag and a file with them.

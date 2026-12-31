@@ -14,7 +14,7 @@ mod paper;
 use std::fs::File;
 use std::thread;
 
-use beonux_common::handover::words::{Picture, Piece};
+use beonux_common::handover::words::{Bytes, Picture, Piece};
 use beonux_common::handover::{Event, Held};
 use beonux_preview_core::ask::{ABOUT, COUNT, LINKS, Look, PAGES, PAPER, SIZES, TEXT, TROUBLE, Trouble, read_sizes};
 use beonux_preview_core::info::{self, Fact};
@@ -137,16 +137,22 @@ impl Sheet {
             }
             Some(Event::Note { about: TROUBLE, value }) => self.fail(Trouble::from_number(value)),
             Some(Event::Piece(held, page)) => match held.piece() {
-                Piece::Bytes(bytes) if bytes.about == SIZES => self.take_sizes(&held),
-                Piece::Bytes(bytes) if bytes.about == TEXT => self.take_letters(&held),
-                Piece::Bytes(bytes) if bytes.about == ABOUT => self.take_facts(&held),
-                Piece::Bytes(bytes) if bytes.about == LINKS => self.take_links(&held),
-                Piece::Bytes(bytes) if bytes.about == PAPER => self.take_paper(&held),
                 Piece::Picture(picture) => self.take_part(&held, picture, page),
-                _ => {}
+                piece => self.take_bytes(piece, &held),
             },
             Some(_) => {}
             None => self.fail(Trouble::Broken),
+        }
+    }
+
+    fn take_bytes(&self, piece: Piece, held: &Held) {
+        match piece {
+            Piece::Bytes(Bytes { about: SIZES, .. }) => self.take_sizes(held),
+            Piece::Bytes(Bytes { about: TEXT, .. }) => self.take_letters(held),
+            Piece::Bytes(Bytes { about: ABOUT, .. }) => self.take_facts(held),
+            Piece::Bytes(Bytes { about: LINKS, .. }) => self.take_links(held),
+            Piece::Bytes(Bytes { about: PAPER, .. }) => self.take_paper(held),
+            _ => {}
         }
     }
 

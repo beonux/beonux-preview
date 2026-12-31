@@ -30,20 +30,7 @@ impl Start {
                 .build()
         };
         let (title, about) = (line("title"), line("name"));
-        let password = gtk::PasswordEntry::builder()
-            .css_classes(["field"])
-            .show_peek_icon(true)
-            .placeholder_text(say("Password"))
-            .build();
-        password.update_property(&[gtk::accessible::Property::Label(&say("Password"))]);
-        password.connect_activate(move |password| {
-            let words = password.text();
-            if !words.is_empty() {
-                // It is not kept: the field is empty before the file opens.
-                password.set_text("");
-                unlock(&words);
-            }
-        });
+        let password = password(unlock);
         let open = gtk::Button::builder()
             .css_classes(["main"])
             .halign(gtk::Align::Center)
@@ -110,4 +97,22 @@ impl Start {
         self.open.set_label(&say("Open"));
         self.password.grab_focus();
     }
+}
+
+/// The field for a password. It is not kept: the field is empty before the file opens.
+fn password(unlock: impl Fn(&str) + 'static) -> gtk::PasswordEntry {
+    let password = gtk::PasswordEntry::builder()
+        .css_classes(["field"])
+        .show_peek_icon(true)
+        .placeholder_text(say("Password"))
+        .build();
+    password.update_property(&[gtk::accessible::Property::Label(&say("Password"))]);
+    password.connect_activate(move |password| {
+        let words = password.text();
+        if !words.is_empty() {
+            password.set_text("");
+            unlock(&words);
+        }
+    });
+    password
 }

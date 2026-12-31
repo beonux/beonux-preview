@@ -9,28 +9,36 @@ enum Value {
     List(Vec<(u16, Value)>),
 }
 
+impl Value {
+    /// Its kind, how many there are, and the bytes that stand at this place of the file.
+    fn written(&self, far: usize) -> (u16, usize, Vec<u8>) {
+        match self {
+            Self::Text(text) => (2, text.len(), text.as_bytes().to_vec()),
+            Self::Three(parts) => {
+                let numbers = parts.iter().flat_map(|&(above, below)| [above, below]);
+                (5, 3, numbers.flat_map(u32::to_be_bytes).collect())
+            }
+            Self::List(tags) => (4, 1, list(far, tags)),
+        }
+    }
+}
+
 /// A list of tags that stands at this place of the file, and behind it what its tags lead to.
 fn list(at: usize, tags: &[(u16, Value)]) -> Vec<u8> {
     let mut far = at + 2 + 12 * tags.len();
     let (mut near, mut behind) = ((tags.len() as u16).to_be_bytes().to_vec(), Vec::new());
     for (name, value) in tags {
-        let (kind, count, bytes) = match value {
-            Value::Text(text) => (2_u16, text.len(), text.as_bytes().to_vec()),
-            Value::Three(parts) => {
-                let numbers = parts.iter().flat_map(|&(above, below)| [above, below]);
-                (5, 3, numbers.flat_map(u32::to_be_bytes).collect())
-            }
-            Value::List(tags) => (4, 1, list(far, tags)),
-        };
+        let (kind, count, mut bytes) = value.written(far);
         near.extend([name.to_be_bytes(), kind.to_be_bytes()].concat());
         near.extend((count as u32).to_be_bytes());
         if kind == 2 && count <= 4 {
-            near.extend([&bytes[..], &[0; 4][count..]].concat());
-            continue;
+            bytes.resize(4, 0);
+            near.extend(bytes);
+        } else {
+            near.extend((far as u32).to_be_bytes());
+            far += bytes.len();
+            behind.extend(bytes);
         }
-        near.extend((far as u32).to_be_bytes());
-        far += bytes.len();
-        behind.extend(bytes);
     }
     near.extend(behind);
     near

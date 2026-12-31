@@ -70,18 +70,21 @@ impl Search {
     pub fn take(&mut self, text: &Text) {
         let Some(page) = self.wanted() else { return };
         self.read += 1;
-        let found = text.find(&self.words).into_iter().take(MOST - self.hits.len());
-        let found: Vec<Hit> = found
-            .map(|range| Hit {
-                page,
-                marks: text.marks(range),
-            })
-            .collect();
-        let before = self.hits.partition_point(|hit| hit.page < page);
-        // Pages before the first one come last. What is shown must not change with them.
-        if page < self.start && !self.hits.is_empty() && before <= self.at {
+        let hit = |range| Hit {
+            page,
+            marks: text.marks(range),
+        };
+        let mut found = text.find(&self.words);
+        found.truncate(MOST - self.hits.len());
+        self.put(page, found.into_iter().map(hit).collect());
+    }
+
+    /// Keep the places of a page. Pages before the first one come last, and what is shown must not change with them.
+    fn put(&mut self, page: usize, found: Vec<Hit>) {
+        if self.hit().is_some_and(|hit| hit.page > page) {
             self.at += found.len();
         }
+        let before = self.hits.partition_point(|hit| hit.page < page);
         self.hits.splice(before..before, found);
     }
 

@@ -37,16 +37,7 @@ impl Link {
     /// A link out of the file, if its address may open.
     #[must_use]
     pub fn out(area: Area, address: &str) -> Option<Self> {
-        let begins = |start: &str| {
-            let head = address.get(..start.len());
-            head.is_some_and(|head| head.eq_ignore_ascii_case(start)) && address.len() > start.len()
-        };
-        let known = ["https://", "http://", "mailto:"].into_iter().any(begins);
-        // A browser reads \ as /, so the name before it would not be the one that opens.
-        let plain = |sign: u8| sign.is_ascii_graphic() && sign != b'\\';
-        let fits = address.len() <= LONG as usize && address.bytes().all(plain) && !goes_to(address).is_empty();
-        let fits = fits && !hides_others(address);
-        (known && fits).then(|| Self {
+        (is_known(address) && is_plain(address)).then(|| Self {
             area,
             to: To::Address(address.to_owned()),
         })
@@ -60,6 +51,21 @@ impl Link {
             to: To::Page(page),
         })
     }
+}
+
+/// Whether it is a page of the web or somebody's mail, and names one.
+fn is_known(address: &str) -> bool {
+    let begins = |start: &str| {
+        let head = address.get(..start.len());
+        head.is_some_and(|head| head.eq_ignore_ascii_case(start)) && address.len() > start.len()
+    };
+    ["https://", "http://", "mailto:"].into_iter().any(begins) && !goes_to(address).is_empty()
+}
+
+/// Whether a person reads in it what opens. A browser reads \ as /, so the name before it would not be the one.
+fn is_plain(address: &str) -> bool {
+    let plain = |sign: u8| sign.is_ascii_graphic() && sign != b'\\';
+    address.len() <= LONG as usize && address.bytes().all(plain) && !hides_others(address)
 }
 
 /// Whose address it is: the computer, or the person that a mail goes to. In
@@ -130,19 +136,20 @@ pub fn read(bytes: &[u8], count: usize) -> Option<(usize, Vec<Link>)> {
     let page = usize::try_from(reader.number()?).ok().filter(|&page| page < count)?;
     let mut links = Vec::new();
     while !reader.is_over() {
-        let [first, second] = [reader.number()?, reader.number()?];
-        let area = Area::new([first >> 32, first, second >> 32, second].map(|side| side as u32));
-        let (number, address) = (reader.number()?, reader.text(LONG)?);
-        let link = if number == u64::MAX {
-            Link::out(area, address)
-        } else {
-            usize::try_from(number)
-                .ok()
-                .and_then(|page| Link::within(area, page, count))
-        };
-        links.push(link.filter(|_| links.len() < MOST)?);
+        let link = read_one(&mut reader, count)?;
+        links.push((links.len() < MOST).then_some(link)?);
     }
     Some((page, links))
+}
+
+fn read_one(reader: &mut Reader<'_>, count: usize) -> Option<Link> {
+    let [first, second] = [reader.number()?, reader.number()?];
+    let area = Area::new([first >> 32, first, second >> 32, second].map(|side| side as u32));
+    let (number, address) = (reader.number()?, reader.text(LONG)?);
+    if number == u64::MAX {
+        return Link::out(area, address);
+    }
+    Link::within(area, usize::try_from(number).unwrap_or(usize::MAX), count)
 }
 
 #[cfg(test)]

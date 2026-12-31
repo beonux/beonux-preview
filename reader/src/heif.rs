@@ -126,7 +126,15 @@ fn read(heif: Heif, bytes: &[u8]) -> Result<Held, Trouble> {
         let limits: Option<unsafe extern "C" fn(Thing) -> *mut Limits> =
             heif.call(c"heif_context_get_security_limits").ok();
         let read: Read = heif.call(c"heif_context_read_from_memory_without_copy")?;
-        let context = held(&start(null()), make(), heif.call(c"heif_context_free")?)?;
+        // It complains when one of its decoders cannot be loaded, and the others still work. What really is missing
+        // shows itself at the photo.
+        start(null());
+        let context = make();
+        let context = (!context.is_null()).then_some(context).ok_or(Trouble::Broken)?;
+        let context = Held {
+            thing: context,
+            free: heif.call(c"heif_context_free")?,
+        };
         lower(limits.and_then(|limits| limits(context.thing).as_mut()));
         let answer = read(context.thing, bytes.as_ptr().cast(), bytes.len(), null());
         (answer.code == 0).then_some(context).ok_or(Trouble::Broken)
@@ -202,16 +210,22 @@ fn points(heif: Heif, photo: &Held) -> Result<ImageSurface, Trouble> {
         let first = plane(picture.thing, IN_ONE, &raw mut row);
         (picture, sides, first)
     };
-    // What was unpacked counts, not what the head has promised.
-    let real = upright(sides)?;
-    let (row, wide) = (usize::try_from(row).unwrap_or(0), real.width as usize * 4);
-    let whole = !real.is_too_large() && !first.is_null() && row >= wide;
+    let row = usize::try_from(row).unwrap_or(0);
+    let length = length(sides, row).filter(|_| !first.is_null()).ok_or(Trouble::Broken)?;
     // SAFETY: the plane has this many rows of `row` bytes each. The last may end after its points.
-    let all = || unsafe { std::slice::from_raw_parts(first, row * (real.height as usize - 1) + wide) };
-    let all = whole.then(all).ok_or(Trouble::Broken)?;
+    let all = unsafe { std::slice::from_raw_parts(first, length) };
     let surface = paint(all, row, sides).map_err(|_| Trouble::Large);
     drop(picture);
     surface
+}
+
+/// The bytes of a picture with these sides and so many bytes in a row. What was unpacked counts, not what the head has
+/// promised. Nothing when it is too large, or when a row is too short for its points.
+fn length(sides: [c_int; 2], row: usize) -> Option<usize> {
+    let real = upright(sides).ok()?;
+    let wide = real.width as usize * 4;
+    let whole = !real.is_too_large() && row >= wide;
+    whole.then(|| row * (real.height as usize - 1) + wide)
 }
 
 /// From red, green, blue and cover to what cairo keeps: one number, with the colours already
@@ -234,7 +248,32 @@ fn paint(from: &[u8], row: usize, [width, height]: [c_int; 2]) -> Result<ImageSu
 
 #[cfg(test)]
 mod tests {
-    use super::{Limits, POINTS, lower};
+    use std::process::Command;
+
+    use super::{Limits, POINTS, lower, unpack};
+
+    /// The other test runs this one in a process of its own, with a decoder that cannot be loaded.
+    #[test]
+    fn a_photo_is_unpacked() {
+        let (points, photo, _) = unpack(include_bytes!("../tests/files/photo.avif")).ok().unwrap();
+        assert_eq!((points.width(), points.height()), (40, 30));
+        assert_eq!((photo.width, photo.height), (40, 30));
+    }
+
+    /// On Arch Linux libheif has decoders whose libraries are not always there. It says so at its start, and the
+    /// others still work.
+    #[test]
+    fn a_decoder_that_cannot_be_loaded_keeps_no_photo_closed() {
+        let folder = std::env::temp_dir().join(format!("beonux-preview-decoders-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("libheif-broken.so"), "no library").unwrap();
+        let mut again = Command::new(std::env::current_exe().unwrap());
+        again.args(["--exact", "heif::tests::a_photo_is_unpacked"]);
+        let said = again.env("LIBHEIF_PLUGIN_PATH", &folder).output().unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let words = String::from_utf8_lossy(&said.stdout);
+        assert!(words.contains("1 passed"), "{words}");
+    }
 
     #[test]
     fn a_library_that_can_be_told_makes_room_for_no_more_than_we_do() {

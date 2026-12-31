@@ -28,6 +28,21 @@ enum Pick {
     Word,
 }
 
+impl Pick {
+    /// Where the choice begins and where it is now, and whether it holds anything. `near` is the letter that a person
+    /// points at, and `start` where they began.
+    fn ends(self, text: &Text, near: usize, start: Option<usize>) -> ([usize; 2], bool) {
+        match (self, start) {
+            (Self::To, Some(start)) => ([start, near], true),
+            (Self::Word, _) => {
+                let word = text.word(near);
+                ([word.start, word.end - 1], true)
+            }
+            _ => ([near; 2], false),
+        }
+    }
+}
+
 /// Letters that are chosen, all on one page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
@@ -136,29 +151,10 @@ impl Sheet {
         let under = own.sight.borrow().as_ref().and_then(|sight| sight.under(at));
         let Some((page, point)) = under else { return };
         let before = own.chosen.get();
+        let start = before.filter(|before| before.page == page).map(|before| before.ends[0]);
         let chosen = self.with_text(page, |text| {
-            let near = text.near(point)?;
-            let start = before.filter(|before| before.page == page).map(|before| before.ends[0]);
-            Some(match (pick, start) {
-                (Pick::To, Some(start)) => Chosen {
-                    page,
-                    ends: [start, near],
-                    any: true,
-                },
-                (Pick::Word, _) => {
-                    let word = text.word(near);
-                    Chosen {
-                        page,
-                        ends: [word.start, word.end - 1],
-                        any: true,
-                    }
-                }
-                _ => Chosen {
-                    page,
-                    ends: [near; 2],
-                    any: false,
-                },
-            })
+            let (ends, any) = pick.ends(text, text.near(point)?, start);
+            Some(Chosen { page, ends, any })
         });
         // On another page, what is chosen stays as it is while the pointer moves.
         let away = pick == Pick::To && before.is_some_and(|before| before.page != page);
@@ -202,25 +198,26 @@ impl Sheet {
 
     /// The page whose letters are needed next.
     pub(super) fn wanted(&self) -> Option<usize> {
-        let own = self.imp();
-        let seen: Vec<usize> = own
-            .asked
-            .borrow()
+        let asked = self.imp().asked.borrow();
+        let seen: Vec<usize> = asked
             .iter()
             .flat_map(|(_, parts)| parts)
             .map(|part| part.page)
             .collect();
-        let chosen = own.chosen.get().map(|chosen| chosen.page);
-        own.texts
-            .borrow_mut()
-            .retain(|(page, _)| seen.contains(page) || chosen == Some(*page));
-        let letters = own.texts.borrow();
-        own.links
-            .borrow_mut()
-            .retain(|(page, _)| letters.iter().any(|(number, _)| number == page));
-        drop(letters);
+        drop(asked);
+        self.keep_only(&seen);
         let missing = seen.into_iter().find(|&page| self.with_text(page, |_| ()).is_none());
         missing.or_else(|| self.search_what_is_here())
+    }
+
+    /// Let go of the letters and links of pages that are neither seen nor hold what is chosen.
+    fn keep_only(&self, seen: &[usize]) {
+        let own = self.imp();
+        let chosen = own.chosen.get().map(|chosen| chosen.page);
+        let mut texts = own.texts.borrow_mut();
+        texts.retain(|(page, _)| seen.contains(page) || chosen == Some(*page));
+        let mut links = own.links.borrow_mut();
+        links.retain(|(page, _)| texts.iter().any(|(number, _)| number == page));
     }
 
     /// Search the pages whose letters are here. Gives the first one whose letters are not.

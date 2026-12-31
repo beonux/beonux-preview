@@ -152,7 +152,7 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 
 ## Ecosystem comparison
 
-There is no comparison yet: nobody has measured Preview against another app. [The design](docs/DESIGN.md) says what it leaves out on purpose.
+Preview only shows a file. For notes, forms and other documents take [Papers](https://apps.gnome.org/Papers/) or [Okular](https://apps.kde.org/okular/). [Coming from another viewer](docs/COMPARISON.md) says what is different. Nobody has measured it against another app.
 
 ---
 
@@ -246,6 +246,7 @@ Report vulnerabilities according to [`SECURITY.md`](SECURITY.md).
 - [Dependencies](docs/DEPENDENCIES.md): what comes from elsewhere, and why
 - [Check who signed it](docs/VERIFYING.md): commits, tags and files
 - [User manual](docs/USER-MANUAL.md): everything that the app does, and its keys
+- [Coming from another app](docs/COMPARISON.md): how to change, and what is different
 - [Decisions](docs/adr/README.md): what was decided, and why
 - [Packaging](docs/packaging.md): for the maintainers of a distribution
 - [Development](DEVELOPMENT.md): the commands

@@ -15,28 +15,31 @@ pub fn check(bytes: &[u8]) {
         assert_eq!(info::read(&info::write(&facts)), Some(facts));
     }
     if let Some((_, links)) = link::read(bytes, 9) {
-        for link in &links {
-            match &link.to {
-                To::Page(page) => assert!(*page < 9),
-                To::Address(address) => {
-                    assert!(address.is_ascii() && address.contains(link::goes_to(address)));
-                    assert!(
-                        ["https:", "http:", "mailto:"]
-                            .iter()
-                            .any(|kind| address.to_lowercase().starts_with(kind))
-                    );
-                }
-            }
-        }
+        links.iter().for_each(|link| is_safe(&link.to));
     }
     if let Ok(words) = std::str::from_utf8(bytes) {
         let link = link::Link::out(Area::new([0, 0, 9, 9]), words);
-        link.into_iter()
-            .for_each(|link| assert!(matches!(link.to, To::Address(_))));
+        link.iter().for_each(|link| assert!(matches!(link.to, To::Address(_))));
     }
     for about in [about(bytes), about_tags(bytes)] {
         if let Some([north, east]) = about.place {
             assert!(north.abs() <= 90.0 && east.abs() <= 180.0);
+        }
+    }
+}
+
+/// A page that the file has, or an address of a kind that may open.
+fn is_safe(to: &To) {
+    match to {
+        To::Page(page) => assert!(*page < 9),
+        To::Address(address) => {
+            assert!(address.is_ascii() && address.contains(link::goes_to(address)));
+            let small = address.to_lowercase();
+            assert!(
+                ["https:", "http:", "mailto:"]
+                    .iter()
+                    .any(|kind| small.starts_with(kind))
+            );
         }
     }
 }
