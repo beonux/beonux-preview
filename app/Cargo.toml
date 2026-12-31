@@ -9,10 +9,10 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "857e5c026f2402332c79bec616e8e9cb0fe8e94f" }
-beonux-look = { git = "https://github.com/beonux/beonux-common", rev = "857e5c026f2402332c79bec616e8e9cb0fe8e94f" }
+beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "d4fd361" }
+beonux-look = { git = "https://github.com/beonux/beonux-common", rev = "d4fd361" }
 beonux-preview-core = { path = "../core" }
-beonux-texts = { git = "https://github.com/beonux/beonux-common", rev = "857e5c026f2402332c79bec616e8e9cb0fe8e94f" }
+beonux-texts = { git = "https://github.com/beonux/beonux-common", rev = "d4fd361" }
 gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_14"] }
 
 [lints]
