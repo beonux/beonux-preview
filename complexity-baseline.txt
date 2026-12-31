@@ -1,0 +1,25 @@
+# Functions and files over a limit of the standard. This list may only shrink.
+app/src/sheet.rs::hear cyclomatic=18
+app/src/sheet/drawing.rs::draw cyclomatic=12 halstead=41.9444
+app/src/sheet/letters.rs::pick cyclomatic=12 halstead=32.12
+app/src/sheet/letters.rs::wanted cyclomatic=11
+app/src/start.rs::new sloc=69
+app/src/window.rs::<anonymous> sloc=66
+app/src/window.rs::add_actions cyclomatic=19
+app/src/window.rs::present cyclomatic=11 sloc=84
+app/tests/linux/hostile.rs::main cognitive=20 cyclomatic=29 halstead=35.6712 sloc=66
+app/tests/linux/letters.rs::mouse cyclomatic=11
+app/tests/window.rs lines=515
+core/benches/view.rs::main cyclomatic=12 sloc=82
+core/src/link.rs::out cyclomatic=11
+core/src/link.rs::read cyclomatic=14
+core/src/photo/about/tests.rs::list halstead=31.0625
+core/src/search.rs::take halstead=33.4091
+core/src/text.rs::find halstead=31.1176
+core/src/text.rs::word halstead=34.2222
+fuzz/checks/said.rs::check cyclomatic=11
+reader/src/heif.rs::points cyclomatic=13
+reader/src/picture.rs::open cyclomatic=11
+reader/src/serve.rs::all cyclomatic=11
+reader/src/serve.rs::listen cyclomatic=11
+reader/src/serve.rs::run cyclomatic=11

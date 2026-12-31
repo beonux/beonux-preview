@@ -1,4 +1,4 @@
-.PHONY: check window test bench fuzz coverage lean app install
+.PHONY: check window test bench fuzz coverage lean app install complexity
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -56,3 +56,7 @@ coverage:
 lean:
 	@! grep -rnwE 'sorry|admit|axiom|native_decide' proofs --include='*.lean' --exclude-dir=.lake
 	@PATH="$$HOME/.elan/bin:$$PATH" bash -c 'cd proofs && lake build'
+
+# It needs rust-code-analysis-cli 0.0.25.
+complexity:
+	@python3 -I scripts/complexity_check.py
