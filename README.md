@@ -60,7 +60,7 @@
 
 ## Install
 
-**In preparation.** There is no package yet, and no Beonux image has the app. You can build it on Linux:
+**In preparation.** The app is part of the Beonux image, which has no release yet, and there is no package for other systems. You can build it on Linux:
 
 ```sh
 git clone --branch feat/v0.0.1 https://github.com/beonux/beonux-preview.git
@@ -145,7 +145,7 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 | Links | Asks before it opens one, with the whole address | Works in the tests |
 | Printing | Through the window of the desktop | Works in the tests |
 | Languages | English and French | Works in the tests |
-| In Beonux | Opened from Files | Not yet: no Beonux image has the app |
+| In Beonux | Opened from Files | Works in the test images |
 
 ---
 
