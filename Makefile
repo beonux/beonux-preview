@@ -43,6 +43,7 @@ quick:
 	@python3 scripts/check_names.py
 	@python3 -I scripts/check_links.py
 	@python3 -I scripts/check_form.py
+	@python3 -B -m unittest discover -q -s tests
 	@python3 -I scripts/check_versions.py
 	@python3 -I scripts/dependency_check.py
 

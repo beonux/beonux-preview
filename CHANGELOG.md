@@ -10,6 +10,7 @@
 
 ### Changes
 
+- A release has its list of parts as CycloneDX too, beside SPDX. Tests hold the text of a release, both lists and the form of the pages.
 - A photo of a phone also opens where one of the decoders of libheif cannot be loaded, as on Arch Linux without the
   packages that libheif calls optional.
 - On Fedora a password with an accent opens its PDF, and photos of phones open: the reader may read `/usr/lib64`, where
