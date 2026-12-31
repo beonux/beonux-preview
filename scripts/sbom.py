@@ -95,39 +95,52 @@ def describe(crate: dict, name: str, repository: str, sums: dict[tuple[str, str]
 
 
 def relation(first: str, kind: str, second: str) -> dict:
+    """One line between two entries."""
     return {"spdxElementId": first, "relationshipType": kind, "relatedSpdxElement": second}
 
 
-def main() -> int:
+def read_crates() -> tuple[dict, dict[tuple[str, str], str]]:
+    """What Cargo knows about our crates and all others, and the checksums of Cargo.lock."""
     call = ("cargo", "metadata", "--locked", "--format-version=1", "--filter-platform=x86_64-unknown-linux-gnu")
     metadata = json.loads(said_by(*call))
     tools = {crate["id"] for crate in metadata["packages"] if crate["source"] is None and crate["name"] in TOOLS}
     metadata["workspace_members"] = sorted(set(metadata["workspace_members"]) - tools)
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     sums = {(part["name"], part["version"]): part["checksum"] for part in lock["package"] if "checksum" in part}
+    return metadata, sums
+
+
+def relations(ours: list[str], needs: list[tuple[str, str, str]], names: dict[str, str]) -> list[dict]:
+    """What the document describes, and which crate needs which."""
+    kinds = {"normal": "DEPENDENCY_OF", "build": "BUILD_DEPENDENCY_OF"}
+    return [
+        *(relation("SPDXRef-DOCUMENT", "DESCRIBES", names[key]) for key in ours),
+        *(relation(names[other], kinds[kind], names[crate]) for crate, other, kind in needs),
+    ]
+
+
+def main() -> int:
+    """Print the document, and how many crates it names."""
+    metadata, sums = read_crates()
+    ours = metadata["workspace_members"]
     crates = {crate["id"]: crate for crate in metadata["packages"]}
     seen, needs = needed_by(metadata)
-    first = min((crates[key] for key in metadata["workspace_members"]), key=lambda crate: len(crate["manifest_path"]))
+    first = min((crates[key] for key in ours), key=lambda crate: len(crate["manifest_path"]))
     names = {key: re.sub(r"[^\w.-]", "-", f"SPDXRef-{crates[key]['name']}-{crates[key]['version']}") for key in seen}
-    title = f"{first['name']}-{first['version']}"
-    kinds = {"normal": "DEPENDENCY_OF", "build": "BUILD_DEPENDENCY_OF"}
     commit = said_by("git", "rev-parse", "HEAD").strip()
     document = {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": title,
+        "name": f"{first['name']}-{first['version']}",
         "documentNamespace": f"{first['repository']}/parts/{first['version']}/{commit}",
         "creationInfo": {"created": time_of_commit(), "creators": [f"Tool: beonux-sbom-{first['version']}"]},
         "packages": [describe(crates[key], names[key], first["repository"], sums) for key in seen],
-        "relationships": [
-            *(relation("SPDXRef-DOCUMENT", "DESCRIBES", names[key]) for key in sorted(metadata["workspace_members"])),
-            *(relation(names[other], kinds[kind], names[crate]) for crate, other, kind in needs),
-        ],
+        "relationships": relations(ours, needs, names),
     }
     json.dump(document, sys.stdout, indent=2, ensure_ascii=False)
     print()
-    print(f"parts: {len(seen)} crates, {len(metadata['workspace_members'])} of them ours", file=sys.stderr)
+    print(f"parts: {len(seen)} crates, {len(ours)} of them ours", file=sys.stderr)
     return 0
 
 
