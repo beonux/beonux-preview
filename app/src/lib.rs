@@ -13,7 +13,7 @@ mod paper;
 pub mod sheet;
 mod start;
 mod window;
-mod words;
+pub mod words;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};

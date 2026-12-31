@@ -9,6 +9,9 @@ use gtk::prelude::*;
 use crate::sheet::Sheet;
 use crate::words::say;
 
+/// The space at both ends of a row.
+pub const EDGES: i32 = 2 * 13;
+
 /// The buttons and what they say.
 #[derive(Debug)]
 pub struct Bar {
@@ -22,6 +25,37 @@ pub struct Bar {
     forward: gtk::Button,
     page: gtk::Label,
     percent: gtk::Label,
+    menu: gtk::MenuButton,
+    turn: gtk::Button,
+    /// The pages and the sizes, in the first row or below it.
+    middle: gtk::Box,
+    sizes: gtk::Box,
+    rows: [gtk::Box; 2],
+}
+
+/// A row and a second one below it for what has no room in the first.
+pub fn two_rows(classes: &[&str], spacing: i32) -> (gtk::Box, [gtk::Box; 2]) {
+    let all = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .css_classes(classes.to_vec())
+        .build();
+    let rows = [spacing, 0].map(|spacing| gtk::Box::builder().spacing(spacing).build());
+    rows.iter().for_each(|row| all.append(row));
+    (all, rows)
+}
+
+/// The room that a part needs, none while it is hidden.
+pub fn need(part: &impl IsA<gtk::Widget>) -> i32 {
+    part.measure(gtk::Orientation::Horizontal, -1).0
+}
+
+/// Put a part into this row, behind another one, unless it is there.
+pub fn put(part: &impl IsA<gtk::Widget>, row: &gtk::Box, behind: Option<&gtk::Widget>) {
+    let old = part.parent().and_downcast::<gtk::Box>();
+    if old.as_ref() != Some(row) {
+        old.iter().for_each(|old| old.remove(part));
+        row.insert_child_after(part, behind);
+    }
 }
 
 impl Bar {
@@ -55,19 +89,21 @@ impl Bar {
             larger.upcast_ref(),
             wide.upcast_ref(),
         ];
-        let all = gtk::Box::builder().css_classes(["bar"]).spacing(13).build();
-        all.append(&menu());
+        let (all, rows) = two_rows(&["bar"], 13);
+        let menu = menu();
+        rows[0].append(&menu);
         let middle = gtk::Box::builder()
             .hexpand(true)
             .halign(gtk::Align::Center)
             .spacing(21)
             .build();
         middle.append(&pages);
-        middle.append(&group(&sizes));
-        all.append(&middle);
-        all.append(&turn);
-        all.append(&search);
-        all.append(&about);
+        let sizes = group(&sizes);
+        middle.append(&sizes);
+        rows[0].append(&middle);
+        rows[0].append(&turn);
+        rows[0].append(&search);
+        rows[0].append(&about);
         Self {
             all,
             pages,
@@ -77,7 +113,30 @@ impl Bar {
             forward,
             page,
             percent,
+            menu,
+            turn,
+            middle,
+            sizes,
+            rows,
         }
+    }
+
+    /// Where the window has no room for all in one row, the pages and the sizes stand below it, and in a very narrow
+    /// one below each other.
+    pub fn fit(&self, width: i32) {
+        let middle = need(&self.pages) + need(&self.sizes) + self.middle.spacing();
+        let others = need(&self.menu) + need(&self.turn) + need(&self.search) + need(&self.about);
+        let is_low = width < middle + others + 4 * self.rows[0].spacing() + EDGES;
+        self.menu.set_hexpand(is_low);
+        self.menu.set_halign(gtk::Align::Start);
+        self.rows[1].set_visible(is_low);
+        self.middle.set_orientation(if width < middle + EDGES {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        });
+        let behind = (!is_low).then(|| self.menu.upcast_ref());
+        put(&self.middle, &self.rows[usize::from(is_low)], behind);
     }
 
     /// A picture has no letters, so there is nothing to search.

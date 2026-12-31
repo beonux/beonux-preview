@@ -25,6 +25,7 @@ mod linux {
     mod letters;
     mod made;
     mod whole;
+    mod widths;
 
     use made::{drawn, file_of, pdf};
 
@@ -51,10 +52,11 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 24] = [
+        let tries: [(&str, Try); 25] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
-            ("every button has room for a finger", room_for_a_finger),
+            ("every button has room for a finger", widths::room_for_a_finger),
+            ("nothing is cut off in any width", widths::every),
             ("the buttons turn pages, sizes and the page itself", buttons),
             ("a pinch and the wheel enlarge", pinch_and_wheel),
             ("a picture has no pages to turn", picture),
@@ -80,6 +82,9 @@ mod linux {
             ("a finger chooses letters only after a rest", letters::finger),
             ("two clicks and the keys choose too", letters::clicks_and_keys),
         ];
+        if std::env::var("BEONUX_TRY").is_ok_and(|word| word == "widths") {
+            return widths::every(&app);
+        }
         for (name, attempt) in tries {
             attempt(&app);
             println!("ok    {name}");
@@ -96,12 +101,12 @@ mod linux {
         for name in ["XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_HOME", "XDG_DATA_DIRS"] {
             again.env(name, &home);
         }
-        let done = again
-            .env("BEONUX_TRY", "1")
-            .env("GSETTINGS_SCHEMA_DIR", "/usr/share/glib-2.0/schemas")
-            .status();
+        again.env("GSETTINGS_SCHEMA_DIR", "/usr/share/glib-2.0/schemas");
+        let done = again.env("BEONUX_TRY", "1").status().unwrap();
+        // French words are longer. The language is chosen once for each program.
+        let french = again.env("BEONUX_TRY", "widths").env("LC_ALL", "fr_FR.UTF-8").status();
         let _ = std::fs::remove_dir_all(home);
-        done.unwrap().code().unwrap_or(1)
+        done.code().unwrap_or(1) + french.unwrap().code().unwrap_or(1)
     }
 
     /// Let GTK work until this holds.
@@ -254,21 +259,6 @@ mod linux {
         until("blue below", || seen.colour(0.5, 0.8) == [0, 0, 255]);
         // The page beside it shows nothing of the paper.
         assert_ne!(seen.colour(0.02, 0.5), [255; 3]);
-        seen.close(app);
-    }
-
-    fn room_for_a_finger(app: &gtk::Application) {
-        let seen = Seen::open(app, "Two.pdf", &pdf(2));
-        seen.wait_for("1 of 2");
-        until("the buttons have their size", || seen.button("Larger").width() > 0);
-        let buttons = seen.parts::<gtk::Button>();
-        assert_eq!(buttons.len(), 9);
-        for button in buttons {
-            let name = name(&button);
-            // With its padding, which `width` leaves out.
-            let edge = button.compute_bounds(&seen.0).unwrap();
-            assert!(edge.width() >= 44.0 && edge.height() >= 44.0, "{name}: {edge:?}");
-        }
         seen.close(app);
     }
 

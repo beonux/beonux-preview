@@ -184,6 +184,16 @@ impl Window {
             drop(held.take());
             glib::Propagation::Proceed
         });
+        let weak = Rc::downgrade(self);
+        self.window.connect_realize(move |window| {
+            window.surface().iter().for_each(|surface| fits(surface, &weak));
+        });
+    }
+
+    /// Put the parts where the width of the window has room for them.
+    fn fit(&self) {
+        self.bar.fit(self.window.width());
+        self.find.fit(self.window.width());
     }
 
     /// End what the desktop does for this window, and say whether something still has to end.
@@ -298,6 +308,7 @@ impl Window {
             self.bar.update(state);
             self.bar.has_letters(self.sheet.has_letters());
             self.find.update();
+            self.fit();
             let (page, count, percent) = state;
             self.say_printing(count);
             self.copy
@@ -342,14 +353,30 @@ fn over(sheet: &Sheet, parts: &[&gtk::Widget]) -> gtk::Overlay {
     over
 }
 
+/// Tell the window when it has another size.
+fn fits(surface: &gtk::gdk::Surface, weak: &Weak<Window>) {
+    let weak = weak.clone();
+    surface.connect_layout(move |_, _, _| {
+        let weak = weak.clone();
+        // The parts have their new size after this.
+        glib::idle_add_local_once(move || weak.upgrade().iter().for_each(|this| this.fit()));
+    });
+}
+
 fn framed(app: &gtk::Application, all: &gtk::Stack) -> gtk::ApplicationWindow {
+    // It lets the window become narrower than its parts, which then stand below each other.
+    let room = gtk::ScrolledWindow::builder()
+        .child(all)
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .build();
     gtk::ApplicationWindow::builder()
         .application(app)
         .title(say("Preview"))
         .default_width(SIZE.0)
         .default_height(SIZE.1)
         .decorated(false)
-        .child(all)
+        .child(&room)
         .css_classes(["beonux"])
         .build()
 }

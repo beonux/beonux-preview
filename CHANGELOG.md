@@ -10,6 +10,8 @@
 
 ### Changes
 
+- The bar fits at half and at a quarter of a small screen, in English and French. The buttons at its end were cut off there. The
+  pages and the sizes stand in a second row, and in a very narrow window below each other. What a search found does the same.
 - Quiet text by night and the accent by day are a shade clearer, so words reach 7 to 1 under the pointer too.
 - `make uninstall` takes away each file by its name, and a folder only when it is empty.
 - The question about a link is a heading for a screen reader.

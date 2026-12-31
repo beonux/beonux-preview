@@ -1,6 +1,6 @@
 .bar { background: var(--bx-card); border-bottom: 1px solid var(--bx-rim); padding: 5px 13px; }
 .bar label { font-feature-settings: "tnum"; min-width: 55px; }
-.find > label { min-width: 89px; color: var(--bx-quiet); }
+.find label { min-width: 89px; color: var(--bx-quiet); }
 button.copy { margin: 21px; min-width: 89px; }
 .start { padding: 34px; }
 .start > image { -gtk-icon-size: 55px; color: var(--bx-symbol); }
