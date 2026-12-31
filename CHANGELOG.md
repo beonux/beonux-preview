@@ -10,6 +10,7 @@
 
 ### Changes
 
+- The window comes after a second where the portal of the desktop does not answer. It did not come at all there.
 - The bar fits at half and at a quarter of a small screen, in English and French. The buttons at its end were cut off there. The
   pages and the sizes stand in a second row, and in a very narrow window below each other. What a search found does the same.
 - Quiet text by night and the accent by day are a shade clearer, so words reach 7 to 1 under the pointer too.

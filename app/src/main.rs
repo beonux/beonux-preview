@@ -5,8 +5,7 @@
 #![warn(missing_docs)]
 
 use gtk::glib;
-use gtk::prelude::*;
 
 fn main() -> glib::ExitCode {
-    beonux_preview::app().run()
+    beonux_look::portal::run(&beonux_preview::app())
 }
