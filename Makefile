@@ -20,6 +20,8 @@ check:
 	@test "$$(echo $$(grep -rl 'allow(unsafe_code)' app core reader fuzz/checks fuzz/fuzz_targets | sort))" = "$(CALLS_INTO_C)" \
 		|| { echo "Only these files may call into C: $(CALLS_INTO_C)"; exit 1; }
 	@python3 scripts/check_names.py
+	@python3 -I scripts/check_links.py
+	@python3 -I scripts/check_versions.py
 	@cargo fmt --all --check
 	@cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 	@cargo clippy --locked --workspace --all-targets -- -D warnings
