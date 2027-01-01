@@ -220,19 +220,9 @@ mod linux {
 
     fn menu(app: &gtk::Application) {
         let seen = Seen::open(app, "menu.pdf", &pdf(1));
-        until("the bar is there", || !seen.parts::<gtk::MenuButton>().is_empty());
-        let bee = seen.parts::<gtk::MenuButton>().remove(0);
-        let place = bee.compute_bounds(&seen.0).unwrap();
-        assert!(place.x() < 21.0 && place.y() < 21.0, "top left: {place:?}");
-        bee.popup();
-        let popover = bee.popover().unwrap();
-        let rows: Vec<gtk::Button> = all(popover.upcast_ref())
-            .into_iter()
-            .filter_map(|part| part.downcast().ok())
-            .collect();
-        let does: Vec<_> = rows.iter().filter_map(|row| row.action_name()).collect();
-        assert_eq!(does, ["win.open", "win.print", "win.about"]);
-        assert!(rows.iter().all(|row| row.is_sensitive()));
+        let turns = |button: &gtk::Button| button.tooltip_text().is_some_and(|name| name == "Turn to the right");
+        until("the page is there", || seen.parts::<gtk::Button>().iter().any(turns));
+        let (bee, rows) = whole::open_menu(&seen, &["win.open", "win.print", "win.about"]);
         rows[2].emit_clicked();
         until("the panel about the file", || seen.says("Print…"));
         assert!(!bee.is_active(), "the menu is closed again");
@@ -244,6 +234,8 @@ mod linux {
         let seen = Seen(app.windows().remove(0));
         seen.wait_for("Open a picture or a PDF");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "forward", None);
+        until("the window has its size", || seen.0.width() > 0);
+        whole::open_menu(&seen, &["win.open"]).0.popdown();
         seen.press("Open…");
         until("the window to choose a file", || {
             gtk::Window::list_toplevels().len() > 1

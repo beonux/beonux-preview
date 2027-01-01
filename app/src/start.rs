@@ -4,6 +4,7 @@
 
 use gtk::prelude::*;
 
+use crate::bar::without_pages;
 use crate::words::say;
 
 /// A symbol, two lines, and a place for a password.
@@ -35,7 +36,7 @@ impl Start {
             .css_classes(["main"])
             .halign(gtk::Align::Center)
             .build();
-        let all = gtk::Box::builder()
+        let middle = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .css_classes(["start"])
             .halign(gtk::Align::Center)
@@ -44,15 +45,18 @@ impl Start {
             .vexpand(true)
             .spacing(21)
             .build();
-        all.append(&gtk::Image::from_icon_name("image-x-generic-symbolic"));
+        middle.append(&gtk::Image::from_icon_name("image-x-generic-symbolic"));
         for part in [
             title.upcast_ref::<gtk::Widget>(),
             about.upcast_ref(),
             password.upcast_ref(),
             open.upcast_ref(),
         ] {
-            all.append(part);
+            middle.append(part);
         }
+        let all = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        all.append(&without_pages());
+        all.append(&middle);
         let start = Self {
             all,
             title,

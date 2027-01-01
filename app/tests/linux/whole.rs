@@ -28,6 +28,22 @@ fn file() -> Vec<u8> {
     )
 }
 
+/// The Beonux symbol at the top left, and the lines behind it.
+pub fn open_menu(seen: &Seen, lines: &[&str]) -> (gtk::MenuButton, Vec<gtk::Button>) {
+    let mut bees = seen.parts::<gtk::MenuButton>().into_iter();
+    let bee = bees.next().unwrap();
+    until("it has its place", || bee.is_mapped() && bee.width() > 0);
+    let place = bee.compute_bounds(&seen.0).unwrap();
+    assert_eq!((place.x(), place.y()), (13.0, 5.0), "top left on each page");
+    bee.popup();
+    let parts = all(bee.popover().unwrap().upcast_ref()).into_iter();
+    let rows: Vec<gtk::Button> = parts.filter_map(|part| part.downcast().ok()).collect();
+    let does: Vec<_> = rows.iter().filter_map(|row| row.action_name()).collect();
+    assert_eq!(does, lines);
+    assert!(rows.iter().all(|row| row.is_sensitive()));
+    (bee, rows)
+}
+
 fn act(seen: &Seen, name: &str) {
     gio::prelude::ActionGroupExt::activate_action(&action_group(seen), name, None);
 }

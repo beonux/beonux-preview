@@ -90,7 +90,7 @@ impl Bar {
             wide.upcast_ref(),
         ];
         let (all, rows) = two_rows(&["bar"], 13);
-        let menu = menu();
+        let menu = menu(true);
         rows[0].append(&menu);
         let middle = gtk::Box::builder()
             .hexpand(true)
@@ -161,8 +161,15 @@ pub fn beside(sheet: &Sheet, forward: bool) {
     }
 }
 
-/// What a person does with the whole file, behind the Beonux symbol.
-fn menu() -> gtk::MenuButton {
+/// The bar of a window without pages. The Beonux symbol stands where it stands above pages.
+pub fn without_pages() -> gtk::Box {
+    let bar = gtk::Box::builder().css_classes(["bar", "empty"]).build();
+    bar.append(&menu(false));
+    bar
+}
+
+/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open.
+fn menu(has_pages: bool) -> gtk::MenuButton {
     let (open, print, about) = (say("Open…"), say("Print…"), say("About this file"));
     let line = |symbol, name, keys, action| Line {
         symbol,
@@ -170,14 +177,13 @@ fn menu() -> gtk::MenuButton {
         keys,
         action,
     };
-    menu::of(
-        &say("App menu"),
-        &[
-            line("document-open-symbolic", &open, "Ctrl O", "win.open"),
-            line("printer-symbolic", &print, "Ctrl P", "win.print"),
-            line("help-about-symbolic", &about, "Ctrl I", "win.about"),
-        ],
-    )
+    let lines = [
+        line("document-open-symbolic", &open, "Ctrl O", "win.open"),
+        line("printer-symbolic", &print, "Ctrl P", "win.print"),
+        line("help-about-symbolic", &about, "Ctrl I", "win.about"),
+    ];
+    let count = if has_pages { lines.len() } else { 1 };
+    menu::of(&say("App menu"), &lines[..count])
 }
 
 fn group(parts: &[&gtk::Widget]) -> gtk::Box {
