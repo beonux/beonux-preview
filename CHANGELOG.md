@@ -10,6 +10,7 @@
 
 ### Changes
 
+- The menu behind the b has a last line, "About Preview", with the version, the licence and the website.
 - In English a size is written as 80%, without a space. In French the space stays.
 - The Beonux symbol with its menu is there before a file is open too, and when one cannot be shown.
 - The window comes also when you open the app at the moment in which it ends. Nothing came then.

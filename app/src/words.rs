@@ -38,6 +38,7 @@ mod tests {
             include_str!("card.rs"),
             include_str!("find.rs"),
             include_str!("start.rs"),
+            include_str!("tell.rs"),
             include_str!("window.rs"),
             include_str!("lib.rs"),
             include_str!("window/whole.rs"),

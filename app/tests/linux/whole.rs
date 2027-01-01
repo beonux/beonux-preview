@@ -77,6 +77,19 @@ fn room_for_a_finger(seen: &Seen, names: &[&str]) {
     }
 }
 
+/// The window on the app itself, over that of the file.
+pub fn tell(app: &gtk::Application) {
+    let seen = open(app);
+    act(&seen, "tell");
+    let windows = gtk::Window::list_toplevels().into_iter();
+    let mut windows = windows.filter_map(|window| window.downcast::<gtk::Window>().ok());
+    let window = windows.find(|window| window.is_modal() && window.is_visible()).unwrap();
+    assert_eq!(window.title().as_deref(), Some("About Preview"));
+    window.close();
+    assert!(!window.is_visible());
+    seen.close(app);
+}
+
 pub fn about(app: &gtk::Application) {
     let seen = open(app);
     assert!(!seen.says("Title"));

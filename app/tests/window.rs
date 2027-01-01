@@ -49,7 +49,7 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 28] = [
+        let tries: [(&str, Try); 29] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", widths::room_for_a_finger),
@@ -69,6 +69,7 @@ mod linux {
             ("a package brings a reader that is found", states::installed),
             ("the panel says what is known about the file", whole::about),
             ("the Beonux symbol opens the menu of the file", menu),
+            ("its last line tells about the app", whole::tell),
             ("a photo says its day and its place", whole::photo),
             ("a link shows where it leads before it opens", whole::links),
             ("the keys reach every link", whole::link_keys),
@@ -225,7 +226,7 @@ mod linux {
         let seen = Seen::open(app, "menu.pdf", &pdf(1));
         let turns = |button: &gtk::Button| button.tooltip_text().is_some_and(|name| name == "Turn to the right");
         until("the page is there", || seen.parts::<gtk::Button>().iter().any(turns));
-        let (bee, rows) = whole::open_menu(&seen, &["win.open", "win.print", "win.about"]);
+        let (bee, rows) = whole::open_menu(&seen, &["win.open", "win.print", "win.about", "win.tell"]);
         rows[2].emit_clicked();
         until("the panel about the file", || seen.says("Print…"));
         assert!(!bee.is_active(), "the menu is closed again");
@@ -238,7 +239,7 @@ mod linux {
         seen.wait_for("Open a picture or a PDF");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "forward", None);
         until("the window has its size", || seen.0.width() > 0);
-        whole::open_menu(&seen, &["win.open"]).0.popdown();
+        whole::open_menu(&seen, &["win.open", "win.tell"]).0.popdown();
         seen.press("Open…");
         until("the window to choose a file", || {
             gtk::Window::list_toplevels().len() > 1

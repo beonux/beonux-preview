@@ -58,7 +58,7 @@ pub const KINDS: [&str; 7] = [
 type Action = (&'static str, fn(&Rc<Window>));
 
 /// What each action does.
-const ACTIONS: [Action; 17] = [
+const ACTIONS: [Action; 18] = [
     ("open", Window::choose),
     ("larger", |this| this.sheet.step(true, None)),
     ("smaller", |this| this.sheet.step(false, None)),
@@ -73,6 +73,9 @@ const ACTIONS: [Action; 17] = [
     ("copy", |this| this.copy()),
     ("choose-all", |this| this.sheet.pick_all()),
     ("about", |this| this.bar.about.set_active(!this.bar.about.is_active())),
+    ("tell", |this| {
+        crate::tell::open(&this.window);
+    }),
     ("print", |this| this.print()),
     ("share", |this| this.share()),
     ("next-link", |this| this.sheet.next_link()),

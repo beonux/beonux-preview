@@ -168,22 +168,24 @@ pub fn without_pages() -> gtk::Box {
     bar
 }
 
-/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open.
+/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open, and the window on the app.
 fn menu(has_pages: bool) -> gtk::MenuButton {
     let (open, print, about) = (say("Open…"), say("Print…"), say("About this file"));
+    let tell = say("About Preview");
     let line = |symbol, name, keys, action| Line {
         symbol,
         name,
         keys,
         action,
     };
-    let lines = [
-        line("document-open-symbolic", &open, "Ctrl O", "win.open"),
+    let of_the_file = [
         line("printer-symbolic", &print, "Ctrl P", "win.print"),
         line("help-about-symbolic", &about, "Ctrl I", "win.about"),
     ];
-    let count = if has_pages { lines.len() } else { 1 };
-    menu::of(&say("App menu"), &lines[..count])
+    let mut lines = vec![line("document-open-symbolic", &open, "Ctrl O", "win.open")];
+    lines.extend(of_the_file.iter().filter(|_| has_pages));
+    lines.push(line("help-about-symbolic", &tell, "", "win.tell"));
+    menu::of(&say("App menu"), &lines)
 }
 
 fn group(parts: &[&gtk::Widget]) -> gtk::Box {

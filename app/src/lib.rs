@@ -12,6 +12,7 @@ mod find;
 mod paper;
 pub mod sheet;
 mod start;
+mod tell;
 mod window;
 pub mod words;
 
