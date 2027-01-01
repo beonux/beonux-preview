@@ -116,7 +116,7 @@ pub fn about(app: &gtk::Application) {
 pub fn photo(app: &gtk::Application) {
     let photo = include_bytes!("../../../reader/tests/files/place.jpg");
     let seen = Seen::open(app, "Place.jpg", photo);
-    seen.wait_for("100 %");
+    seen.wait_for("100%");
     act(&seen, "about");
     for said in ["Camera", "Beonux Test camera", "Taken on", "48.85820° N, 2.29450° W"] {
         assert!(seen.says(said), "{said}");

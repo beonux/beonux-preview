@@ -150,7 +150,7 @@ impl Bar {
         self.back.set_sensitive(page > 0);
         self.forward.set_sensitive(page + 1 < count);
         self.page.set_label(&say(&format!("{} of {count}", page + 1)));
-        self.percent.set_label(&say(&format!("{percent} %")));
+        self.percent.set_label(&say(&format!("{percent}%")));
     }
 }
 

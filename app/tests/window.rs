@@ -276,11 +276,11 @@ mod linux {
         seen.press("Previous page");
         seen.wait_for("1 of 3");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.press("Larger");
-        seen.wait_for("128 %");
+        seen.wait_for("128%");
         seen.press("Smaller");
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.press("As wide as the window");
         until("the page fills the width", || seen.colour(0.01, 0.1) == [255, 0, 0]);
         seen.press("As wide as the window");
@@ -301,7 +301,7 @@ mod linux {
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
         seen.wait_for("1 of 3");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         let controllers = seen.sheet().observe_controllers();
         let all: Vec<glib::Object> = (0..controllers.n_items())
             .filter_map(|at| controllers.item(at))
@@ -309,9 +309,9 @@ mod linux {
         let pinch = all.iter().find(|one| one.is::<gtk::GestureZoom>()).unwrap();
         pinch.emit_by_name::<()>("begin", &[&None::<gdk::EventSequence>]);
         pinch.emit_by_name::<()>("scale-changed", &[&2.0]);
-        seen.wait_for("200 %");
+        seen.wait_for("200%");
         pinch.emit_by_name::<()>("scale-changed", &[&0.5]);
-        seen.wait_for("50 %");
+        seen.wait_for("50%");
         let pointer = all.iter().find(|one| one.is::<gtk::EventControllerMotion>()).unwrap();
         pointer.emit_by_name::<()>("motion", &[&50.0, &50.0]);
         let wheel = all.iter().find(|one| one.is::<gtk::EventControllerScroll>()).unwrap();
@@ -324,7 +324,7 @@ mod linux {
             sheet.turn_wheel(true, -1.0, Some((50.0, 50.0))),
             glib::Propagation::Stop
         );
-        seen.wait_for("65 %");
+        seen.wait_for("65%");
         assert_eq!(sheet.turn_wheel(true, 0.0, None), glib::Propagation::Proceed);
         let bar = seen.sheet().property::<Option<gtk::Adjustment>>("vadjustment").unwrap();
         bar.set_value(bar.upper());
@@ -342,7 +342,7 @@ mod linux {
             120,
         );
         let seen = Seen::open(app, "Green.png", &green.save_to_png_bytes());
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         until("green", || seen.colour(0.5, 0.5) == [0, 128, 0]);
         assert_eq!(seen.parts::<gtk::Button>().len(), 6, "no buttons for pages");
         seen.close(app);
@@ -363,7 +363,7 @@ mod linux {
         seen.wait_for("This password does not open it. Try again.");
         field.set_text("sésame");
         field.emit_activate();
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.close(app);
     }
 

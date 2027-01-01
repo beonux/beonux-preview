@@ -69,7 +69,8 @@ mod tests {
             // The one word that is the same in both.
             assert_ne!(french.say(text), text);
         }
-        assert_eq!(french.say("Page 3 of 12, 75 %"), "Page 3 sur 12, 75\u{a0}%");
+        assert_eq!(french.say("Page 3 of 12, 75%"), "Page 3 sur 12, 75\u{a0}%");
+        assert_eq!(french.say("80%"), "80\u{a0}%");
         assert_eq!(french.say("bill.pdf is locked"), "bill.pdf est protégé");
         // The entry of the app names itself with the same words, and the same kinds of file.
         let entry = include_str!("../../share/org.beonux.Preview.desktop");

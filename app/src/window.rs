@@ -313,7 +313,7 @@ impl Window {
             self.say_printing(count);
             self.copy
                 .set_visible(self.sheet.chosen().is_some() && !self.card.all.is_visible());
-            let said = say(&format!("Page {} of {count}, {percent} %", page + 1));
+            let said = say(&format!("Page {} of {count}, {percent}%", page + 1));
             self.sheet.update_property(&[gtk::accessible::Property::Label(&said)]);
         });
     }

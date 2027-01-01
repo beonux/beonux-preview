@@ -58,9 +58,9 @@ There may be no room left on this computer. Delete something, and try again. = I
 {}° N, {}° W = {}° N, {}° O
 {}° S, {}° W = {}° S, {}° O
 # The first text that fits is taken, so a longer one stands before a shorter one.
-Page {} of {}, {} % = Page {} sur {}, {} %
+Page {} of {}, {}% = Page {} sur {}, {} %
 {} of {} or more = {} sur {} ou plus
 {} of {} = {} sur {}
-{} % = {} %
+{}% = {} %
 About this file = À propos de ce fichier
 App menu = Menu de l’app
