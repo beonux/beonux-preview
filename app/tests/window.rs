@@ -24,6 +24,7 @@ mod linux {
     mod hostile;
     mod letters;
     mod made;
+    mod reach;
     mod whole;
     mod widths;
 
@@ -40,12 +41,7 @@ mod linux {
         if std::env::var_os("BEONUX_TRY").is_none() {
             std::process::exit(without_the_apps_of_this_computer());
         }
-        // The app looks for its reader beside itself. Cargo puts it beside the app, and a test elsewhere.
-        let beside = std::env::current_exe().unwrap().with_file_name("beonux-preview-reader");
-        let _ = std::fs::remove_file(&beside);
-        let reader = PathBuf::from(env!("CARGO_BIN_EXE_beonux-preview")).with_file_name("beonux-preview-reader");
-        assert!(reader.exists(), "run `make window`, which builds the reader first");
-        std::os::unix::fs::symlink(reader, &beside).unwrap();
+        put_the_reader_beside_this_test();
         // `run` owns the main loop as long as the app lives. Here nothing runs, so it is owned here.
         let work = glib::MainContext::default();
         let owner = work.acquire().unwrap();
@@ -90,8 +86,18 @@ mod linux {
             attempt(&app);
             println!("ok    {name}");
         }
+        reach::assert_that_so_many_were_tried(50);
         drop(owner);
         hostile::a_reader_is_heard_when_nobody_owns_the_loop(&app);
+    }
+
+    /// The app looks for its reader beside itself. Cargo puts it beside the app, and a test elsewhere.
+    fn put_the_reader_beside_this_test() {
+        let beside = std::env::current_exe().unwrap().with_file_name("beonux-preview-reader");
+        let _ = std::fs::remove_file(&beside);
+        let reader = PathBuf::from(env!("CARGO_BIN_EXE_beonux-preview")).with_file_name("beonux-preview-reader");
+        assert!(reader.exists(), "run `make window`, which builds the reader first");
+        std::os::unix::fs::symlink(reader, &beside).unwrap();
     }
 
     /// Run again with an empty home and no app, or an address that a test opens would reach the person's browser.
@@ -206,6 +212,7 @@ mod linux {
         }
 
         fn close(self, app: &gtk::Application) {
+            reach::assert_that_each_control_is_reached(&self.0);
             self.0.close();
             until("the window is closed", || app.windows().is_empty());
         }
