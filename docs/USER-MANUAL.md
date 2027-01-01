@@ -18,7 +18,8 @@ Some PDFs have a password. Preview asks for it, and does not keep it.
 | :--- | :--- | :--- | :--- |
 | Scroll | The wheel | Move one finger | |
 | Larger or smaller | The wheel with Ctrl held, or the buttons | Two fingers | Ctrl with plus or minus |
-| As wide as the window | The button that shows the size | The same button | Ctrl+0 |
+| As wide as the window, or the whole page | Its button. Press it again for the whole page | The same button | |
+| 100% | | | Ctrl+0 |
 | Another page | The two arrows | The two arrows | Alt+Up, Alt+Down |
 | Turn to the right | The button | The button | Ctrl+R |
 
@@ -59,7 +60,7 @@ The same panel has Print, and Open with another app.
 | Ctrl+O | Open a file |
 | Ctrl+F | Search |
 | Ctrl+plus, Ctrl+minus | Larger, smaller |
-| Ctrl+0 | As wide as the window |
+| Ctrl+0 | 100% |
 | Alt+Up, Alt+Down | The page before, the next page |
 | Ctrl+R | Turn to the right |
 | Ctrl+A, Ctrl+C | Choose the letters of the page, copy |

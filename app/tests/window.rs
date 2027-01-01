@@ -25,6 +25,7 @@ mod linux {
     mod letters;
     mod made;
     mod reach;
+    mod states;
     mod whole;
     mod widths;
 
@@ -48,7 +49,7 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 26] = [
+        let tries: [(&str, Try); 28] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", widths::room_for_a_finger),
@@ -59,11 +60,13 @@ mod linux {
             ("a picture has no pages to turn", picture),
             ("a locked file opens with its password and no other", locked),
             ("a file that cannot be shown says why", refused),
+            ("a file that nobody may read says so", states::forbidden),
             ("a closed window ends its reader", ends),
             ("a hostile reader cannot stop the window", hostile_reader),
             ("two pages are drawn at once", two_pages),
             ("without a reader the window says so", no_reader),
             ("the program itself starts", program),
+            ("a package brings a reader that is found", states::installed),
             ("the panel says what is known about the file", whole::about),
             ("the Beonux symbol opens the menu of the file", menu),
             ("a photo says its day and its place", whole::photo),

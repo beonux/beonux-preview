@@ -192,7 +192,7 @@ There are no settings. The app follows the desktop between light and dark, and b
 | :--- | :--- |
 | Ctrl and O | Open a file |
 | Ctrl and F | Search |
-| Ctrl with plus, minus or 0 | Larger, smaller, or as it was |
+| Ctrl with plus, minus or 0 | Larger, smaller, or 100% |
 | Ctrl and R | Rotate |
 | Ctrl and I | Show what the file says about itself |
 | Ctrl and P | Print |
