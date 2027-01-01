@@ -10,7 +10,7 @@ This page says what will be built. The steps at the end say what exists.
 
 1. The window never reads the file. A separate process does, and it can reach nothing but that file.
 2. A damaged file can stop that process, never the window.
-3. Memory follows the window and not the file: a page of five metres at 800 % needs no more than a letter does.
+3. Memory follows the window and not the file: a page of five metres at 800% needs no more than a letter does.
 4. Everything works by mouse, by touch and by keyboard. Each control is at least 44 by 44 pixels.
 5. The app sends nothing to the internet. A place in a photo is shown as text, never on a map.
 6. The file is never changed.
@@ -69,7 +69,7 @@ For a printer the reader writes a new PDF, page by page. Whatever is hidden in t
 
 ### The window
 
-The page fills the window. One bar has back and forward, the page, smaller and larger, turn, search and information. A choice of letters stays on one page, and a finger chooses only after a rest, as one that moves at once scrolls. Two steps of the size are the golden ratio, and no step jumps over 100 %.
+The page fills the window. One bar has back and forward, the page, smaller and larger, turn, search and information. A choice of letters stays on one page, and a finger chooses only after a rest, as one that moves at once scrolls. Two steps of the size are the golden ratio, and no step jumps over 100%.
 
 Information shows what the file says about itself: name, kind, size, day, camera and place of a photo, title and author of a PDF. The panel also has the buttons to print and to open the file with another app. The desktop has no window for sharing that apps can ask for, so that one is the way to pass a file on.
 
