@@ -52,11 +52,12 @@ mod linux {
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 25] = [
+        let tries: [(&str, Try); 26] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
             ("every button has room for a finger", widths::room_for_a_finger),
             ("nothing is cut off in any width", widths::every),
+            ("nor with the largest letters", widths::large),
             ("the buttons turn pages, sizes and the page itself", buttons),
             ("a pinch and the wheel enlarge", pinch_and_wheel),
             ("a picture has no pages to turn", picture),

@@ -29,8 +29,8 @@ jobs:
           persist-credentials: false
       - name: Install poppler and GTK
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: make check
       - run: make bench
       - name: Every line is reached by a test
@@ -70,8 +70,8 @@ jobs:
           persist-credentials: false
       - name: Install poppler and GTK
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: rustup component add llvm-tools
       - run: make window
       - run: make verify-install

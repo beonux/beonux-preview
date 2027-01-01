@@ -7,5 +7,5 @@
 use gtk::glib;
 
 fn main() -> glib::ExitCode {
-    beonux_look::portal::run(&beonux_preview::app())
+    beonux_look::portal::run(beonux_preview::app)
 }

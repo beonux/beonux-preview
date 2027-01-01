@@ -69,7 +69,7 @@ make app
 sudo make install
 ```
 
-`make install` puts the app, its reader and its entry for the launcher under `/usr`. `make uninstall` takes them away again. [Packaging](docs/packaging.md) is for those who bring it to another distribution.
+`sudo make install` puts the app, its reader and its entry for the launcher under `/usr`. `sudo make uninstall` takes them away again. [Packaging](docs/packaging.md) is for those who bring it to another distribution.
 
 ---
 

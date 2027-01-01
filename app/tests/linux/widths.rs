@@ -7,8 +7,18 @@ use super::*;
 
 /// Every button and every text that is seen lies inside the window.
 fn all_fits(seen: &Seen, at: &str) {
+    // GTK gives the places a little later than the width. What is still cut off after a second stays so.
     let end = Instant::now() + Duration::from_millis(100);
     until("the parts have their places", || Instant::now() > end);
+    let end = end + Duration::from_secs(1);
+    until("all lies in the window", || {
+        cut_off(seen).is_empty() || Instant::now() > end
+    });
+    let cut = cut_off(seen);
+    assert!(cut.is_empty(), "{at}: {cut:#?}");
+}
+
+fn cut_off(seen: &Seen) -> Vec<String> {
     let width = seen.0.width() as f32;
     let widgets = all(seen.0.upcast_ref()).into_iter();
     let widgets =
@@ -18,8 +28,7 @@ fn all_fits(seen: &Seen, at: &str) {
         let is_in = place.x() >= -0.5 && place.x() + place.width() <= width + 0.5;
         (!is_in).then(|| format!("{:?} {place:?}", one.tooltip_text()))
     });
-    let cut: Vec<_> = cut.collect();
-    assert!(cut.is_empty(), "{at}: {cut:#?}");
+    cut.collect()
 }
 
 /// Save what the window looks like, when somebody wants to see it.
@@ -82,6 +91,19 @@ pub fn every(app: &gtk::Application) {
     assert!(rows[0] < rows[1] && rows[1] == rows[2] && rows[2] < rows[3], "{rows:?}");
     assert_eq!(rows[0], rows[4], "all in one row again");
     seen.close(app);
+}
+
+/// Run this with the largest letters that System Settings offers.
+fn with_large_letters(attempt: impl FnOnce()) {
+    let settings = gtk::Settings::default().unwrap();
+    let usual = settings.gtk_xft_dpi();
+    settings.set_gtk_xft_dpi(usual * 3 / 2);
+    attempt();
+    settings.set_gtk_xft_dpi(usual);
+}
+
+pub fn large(app: &gtk::Application) {
+    with_large_letters(|| every(app));
 }
 
 pub fn room_for_a_finger(app: &gtk::Application) {

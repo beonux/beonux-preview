@@ -10,6 +10,10 @@
 
 ### Changes
 
+- The window comes also when you open the app at the moment in which it ends. Nothing came then.
+- A release needs the day of its version in this file, and its tag a commit of the main branch.
+- Letters follow the text size that a person chose for the desktop. Nothing is cut with the largest ones in a window of 302 points, in
+  English and French: long words on a button take two lines.
 - The window comes after a second where the portal of the desktop does not answer. It did not come at all there.
 - The bar fits at half and at a quarter of a small screen, in English and French. The buttons at its end were cut off there. The
   pages and the sizes stand in a second row, and in a very narrow window below each other. What a search found does the same.

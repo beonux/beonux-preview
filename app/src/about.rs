@@ -34,6 +34,7 @@ impl About {
                 .action_name(action)
                 .css_classes(["plain"])
                 .build();
+            beonux_look::button::wrap(&button);
             all.append(&button);
         }
         Self { all, room }
