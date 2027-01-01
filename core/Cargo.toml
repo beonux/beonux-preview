@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "84bf9d2" }
+beonux-common = { git = "https://github.com/beonux/beonux-common", rev = "d9638f0" }
 
 [lib]
 bench = false
