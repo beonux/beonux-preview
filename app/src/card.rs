@@ -30,6 +30,7 @@ impl Card {
                 .build()
         };
         let (title, about) = (line("heading"), line("address"));
+        title.set_accessible_role(gtk::AccessibleRole::Heading);
         // An address may be longer than the window is high.
         let room = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)

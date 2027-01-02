@@ -28,6 +28,22 @@ fn file() -> Vec<u8> {
     )
 }
 
+/// The Beonux symbol at the top left, and the lines behind it.
+pub fn open_menu(seen: &Seen, lines: &[&str]) -> (gtk::MenuButton, Vec<gtk::Button>) {
+    let mut bees = seen.parts::<gtk::MenuButton>().into_iter();
+    let bee = bees.next().unwrap();
+    until("it has its place", || bee.is_mapped() && bee.width() > 0);
+    let place = bee.compute_bounds(&seen.0).unwrap();
+    assert_eq!((place.x(), place.y()), (13.0, 5.0), "top left on each page");
+    bee.popup();
+    let parts = all(bee.popover().unwrap().upcast_ref()).into_iter();
+    let rows: Vec<gtk::Button> = parts.filter_map(|part| part.downcast().ok()).collect();
+    let does: Vec<_> = rows.iter().filter_map(|row| row.action_name()).collect();
+    assert_eq!(does, lines);
+    assert!(rows.iter().all(|row| row.is_sensitive()));
+    (bee, rows)
+}
+
 fn act(seen: &Seen, name: &str) {
     gio::prelude::ActionGroupExt::activate_action(&action_group(seen), name, None);
 }
@@ -45,6 +61,11 @@ fn open(app: &gtk::Application) -> Seen {
         sheet(&seen).link().is_some()
     });
     seen.wait_for("Open other.example?");
+    let title = seen
+        .parts::<gtk::Label>()
+        .into_iter()
+        .find(|label| label.label() == "Open other.example?");
+    assert_eq!(title.unwrap().accessible_role(), gtk::AccessibleRole::Heading);
     act(&seen, "away");
     seen
 }
@@ -54,6 +75,57 @@ fn room_for_a_finger(seen: &Seen, names: &[&str]) {
         let height = || seen.button(name).compute_bounds(&seen.0).unwrap().height();
         until("the button has room for a finger", || height() >= 44.0);
     }
+}
+
+/// The window on the app itself, over that of the file.
+pub fn tell(app: &gtk::Application) {
+    let seen = open(app);
+    act(&seen, "about");
+    let windows = gtk::Window::list_toplevels().into_iter();
+    let mut windows = windows.filter_map(|window| window.downcast::<gtk::Window>().ok());
+    let window = windows.find(|window| window.is_modal() && window.is_visible()).unwrap();
+    assert_eq!(window.title().as_deref(), Some("About Preview"));
+    window.close();
+    assert!(!window.is_visible());
+    seen.close(app);
+}
+
+/// The Beonux menu opens actions, the user guide, and quits the app.
+pub fn menu(app: &gtk::Application) {
+    let seen = Seen::open(app, "menu.pdf", &pdf(1));
+    let turns = |button: &gtk::Button| button.tooltip_text().is_some_and(|name| name == "Turn to the right");
+    until("the page is there", || seen.parts::<gtk::Button>().iter().any(turns));
+    let actions = [
+        "win.open",
+        "win.print",
+        "win.info",
+        "win.guide",
+        "win.about",
+        "app.quit",
+    ];
+    let (bee, rows) = open_menu(&seen, &actions);
+    rows[2].emit_clicked();
+    until("the panel about the file", || seen.says("Print…"));
+    assert!(!bee.is_active(), "the menu is closed again");
+    let (bee, rows) = open_menu(&seen, &actions);
+    rows[3].emit_clicked();
+    assert!(!bee.is_active(), "the menu closes after choosing the user guide");
+    let windows = gtk::Window::list_toplevels().into_iter();
+    let mut windows = windows.filter_map(|window| window.downcast::<gtk::Window>().ok());
+    let guide = windows
+        .find(|window| window.title().as_deref() == Some("Preview User Guide") && window.is_visible())
+        .unwrap();
+    guide.close();
+    assert!(!guide.is_visible());
+    seen.close(app);
+    let quit_app = beonux_preview::app();
+    quit_app.set_application_id(None);
+    quit_app.set_flags(quit_app.flags() | gio::ApplicationFlags::NON_UNIQUE);
+    quit_app.register(gio::Cancellable::NONE).unwrap();
+    quit_app.activate();
+    assert_eq!(quit_app.windows().len(), 1);
+    gio::prelude::ActionGroupExt::activate_action(&quit_app, "quit", None);
+    until("quit closes the window", || quit_app.windows().is_empty());
 }
 
 pub fn about(app: &gtk::Application) {
@@ -80,11 +152,11 @@ pub fn about(app: &gtk::Application) {
     room_for_a_finger(&seen, &["Print…", "Open with another app…"]);
     act(&seen, "away");
     assert!(!seen.says("Title"));
-    act(&seen, "about");
+    act(&seen, "info");
     assert!(seen.says("Title"));
     // Nothing in this test can open it, or a window asks. Neither may stop the app.
     seen.press("Open with another app…");
-    act(&seen, "about");
+    act(&seen, "info");
     // With nothing else to put away, Escape ends the search.
     act(&seen, "search");
     act(&seen, "away");
@@ -95,8 +167,8 @@ pub fn about(app: &gtk::Application) {
 pub fn photo(app: &gtk::Application) {
     let photo = include_bytes!("../../../reader/tests/files/place.jpg");
     let seen = Seen::open(app, "Place.jpg", photo);
-    seen.wait_for("100 %");
-    act(&seen, "about");
+    seen.wait_for("100%");
+    act(&seen, "info");
     for said in ["Camera", "Beonux Test camera", "Taken on", "48.85820° N, 2.29450° W"] {
         assert!(seen.says(said), "{said}");
     }
@@ -234,8 +306,48 @@ pub fn no_print(app: &gtk::Application) {
         std::fs::remove_file(name(number)).unwrap();
     }
     // A disk without room, as Linux offers one for tests.
-    sheet(&seen).print(std::fs::File::options().write(true).open("/dev/full").unwrap());
+    sheet(&seen).print(
+        std::fs::File::options().write(true).open("/dev/full").unwrap(),
+        u64::MAX,
+    );
     seen.wait_for("The pages could not be prepared");
     seen.press("Close");
+    seen.close(app);
+}
+
+/// Whoever says the links of a page again and again fills no memory with them: the last ones count.
+pub fn said_twice(app: &gtk::Application) {
+    let seen = Seen::open(app, "Any.pdf", hostile::LINKS_TWICE.as_bytes());
+    seen.wait_for("1 of 3");
+    let sheet = sheet(&seen);
+    let middle = || (f64::from(sheet.width()) / 2.0, f64::from(sheet.height()) / 2.0);
+    until("the links are there", || {
+        sheet.hover(middle());
+        sheet.cursor().and_then(|cursor| cursor.name()).as_deref() == Some("pointer")
+    });
+    sheet.release(false, 1, middle());
+    until("a page is shown", || !seen.says("1 of 3"));
+    assert!(
+        seen.says("3 of 3"),
+        "the links that were said last are the ones that are kept"
+    );
+    seen.close(app);
+}
+
+/// Paper that does not end stops at the room that it was given.
+pub fn long_paper(app: &gtk::Application) {
+    const ROOM: u64 = 5 << 20;
+    let seen = Seen::open(app, "Any.pdf", hostile::LONG_PAPER.as_bytes());
+    seen.wait_for("1 of 3");
+    let (mut read, write) = std::io::pipe().unwrap();
+    let count = std::thread::spawn(move || std::io::copy(&mut read, &mut std::io::sink()).unwrap());
+    let sheet = sheet(&seen);
+    sheet.print(std::fs::File::from(std::os::fd::OwnedFd::from(write)), ROOM);
+    until("it has stopped", || sheet.printing().is_none());
+    assert!(
+        count.join().unwrap() <= ROOM,
+        "no more was written than there was room for"
+    );
+    seen.wait_for("The pages could not be prepared");
     seen.close(app);
 }

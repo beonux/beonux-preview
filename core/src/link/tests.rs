@@ -48,6 +48,27 @@ fn a_person_reads_whose_address_it_is() {
 }
 
 #[test]
+fn a_mail_link_that_names_more_than_one_person_does_not_open() {
+    for address in [
+        "mailto:ada@example.org?bcc=eve@example.org",
+        "mailto:ada@example.org?subject=x&CC=eve@example.org",
+        "mailto:ada@example.org?to=eve@example.org",
+        "mailto:ada@example.org?b%63c=eve@example.org",
+        "mailto:ada@example.org,eve@example.org",
+        "mailto:ada@example.org%2Ceve@example.org",
+        "MAILTO:ada@example.org;eve@example.org",
+    ] {
+        assert_eq!(Link::out(area(0), address), None, "{address}");
+    }
+    for address in [
+        "mailto:ada@example.org?Subject=a&body=b",
+        "https://example.org/?bcc=a,b",
+    ] {
+        assert!(Link::out(area(0), address).is_some(), "{address}");
+    }
+}
+
+#[test]
 fn a_link_is_found_under_the_finger_and_the_later_one_is_on_top() {
     let links = [
         Link::within(area(0), 1, 9).unwrap(),

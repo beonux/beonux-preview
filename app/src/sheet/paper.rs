@@ -11,18 +11,30 @@ use gtk::subclass::prelude::ObjectSubclassIsExt;
 
 use super::{News, Sheet};
 
-/// The file that is written, and the page it has come to.
+/// The file that is written, the bytes it may still get, and the page it has come to.
 #[derive(Debug)]
 pub struct Paper {
     into: File,
+    room: u64,
     page: usize,
 }
 
+impl Paper {
+    /// Write some more. It fails when the disk has no place for it, or when it is more than there is room for:
+    /// a reader that a file has taken over could write without an end.
+    fn write(&mut self, some: &[u8]) -> bool {
+        let left = self.room.checked_sub(some.len() as u64);
+        self.room = left.unwrap_or(0);
+        left.is_some() && self.into.write_all(some).is_ok()
+    }
+}
+
 impl Sheet {
-    /// Write a PDF of every page into this file. [`News::Paper`] says when it is there.
-    pub fn print(&self, into: File) {
+    /// Write a PDF of every page into this file, and no more bytes than there is `room` for.
+    /// [`News::Paper`] says when it is there.
+    pub fn print(&self, into: File, room: u64) {
         let own = self.imp();
-        own.paper.replace(Some(Paper { into, page: 0 }));
+        own.paper.replace(Some(Paper { into, room, page: 0 }));
         // When it cannot be sent, the reader has stopped, and `hear` tells it.
         own.book.borrow().iter().for_each(|book| drop(book.print()));
     }
@@ -53,7 +65,7 @@ impl Sheet {
         let (Some(open), Some((page, more, some))) = (paper.as_mut(), read_head(&bytes)) else {
             return;
         };
-        let written = open.into.write_all(some).is_ok();
+        let written = open.write(some);
         open.page = page;
         drop(paper);
         if written && more {

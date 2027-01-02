@@ -64,7 +64,8 @@ Nothing of a file is kept. To print, the window writes the pages into a file tha
 | Tests of the reader | Real, turned, locked, cut, changed and large files, in the locked process | [reader/tests](../reader/tests) |
 | Tests of the window | What a person does, also with a reader that turned hostile | [app/tests](../app/tests) |
 | Lean | A part lies inside its page, and pages do not touch | [View.lean](../proofs/PreviewProofs/View.lean) |
-| Fuzzing | The head and tags of a picture, and what window and reader say; run by hand | [fuzz](../fuzz) |
+| Anneal | Compiled MIR of coordinate bounds and page-index bounds matches its Lean specification | [proofs/anneal](../proofs/anneal) |
+| Fuzzing | The head and tags of a picture, and what window and reader say; the kept inputs with every test, random ones for every pull request, and each night from the first release on | [fuzz](../fuzz) |
 | cargo-deny | Licences and advisories of the packages | [deny.toml](../deny.toml) |
 
 A Lean proof is about the rule as written in Lean. Tests show that the Rust code does the same.

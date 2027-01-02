@@ -28,7 +28,14 @@ use crate::picture::Unpacked;
 use crate::print::print;
 
 /// What poppler and its fonts read. The person's own folders are not among them.
-const SYSTEM: &[&str] = &["/usr/lib", "/usr/share", "/etc/fonts", "/var/cache/fontconfig"];
+/// Fedora keeps its libraries in `/usr/lib64`, and where that is the same folder it does no harm.
+const SYSTEM: &[&str] = &[
+    "/usr/lib",
+    "/usr/lib64",
+    "/usr/share",
+    "/etc/fonts",
+    "/var/cache/fontconfig",
+];
 
 /// The colours of a screen (sRGB), with the full range.
 const COLOURS: [u8; 4] = [1, 13, 2, 1];
@@ -69,12 +76,17 @@ pub fn run() -> Result<()> {
     let password = password(words)?;
     let count = u8::try_from(count).map_err(Error::other)?;
     let (reader, orders) = Reader::new([memory, pieces, orders], count, size)?;
+    serve(open(&file, password.as_deref()), &reader, orders, size)
+}
+
+/// Do what the window asks for, or say why the file is not shown.
+fn serve(content: std::result::Result<Content, Trouble>, reader: &Reader, orders: Orders, size: usize) -> Result<()> {
     let (tell, wishes) = channel();
     thread::spawn(move || listen(orders, &tell));
-    match open(&file, password.as_deref()) {
+    match content {
         Ok(content) => Shown {
             content: &content,
-            reader: &reader,
+            reader,
             size,
         }
         .all(&wishes),
@@ -112,24 +124,26 @@ fn listen(mut orders: Orders, tell: &Sender<Wish>) {
             Order::Turn(new) => (turn, look) = (new, None),
             Order::Note { about: LOOK, value } => look = Look::from_number(value),
             Order::Note { about: WHERE, value } => at = value,
-            Order::Note { about: DRAW, value } => {
-                let part = look.zip(read_part([at, value]));
-                part.into_iter()
-                    .for_each(|(look, part)| wish(tell, turn, What::Draw(look, part)));
+            order => {
+                let what = what(order, look, at);
+                // It fails only when the work has ended, and then so does this process.
+                what.into_iter().for_each(|what| drop(tell.send(Wish { turn, what })));
             }
-            Order::Note { about: LETTERS, value } if value < PAGES as u64 => {
-                wish(tell, turn, What::Letters(value as usize));
-            }
-            Order::Note { about: PRINT, .. } => wish(tell, turn, What::Print),
-            // A place that is free again, or a note that this reader does not know.
-            _ => {}
         }
     }
 }
 
-fn wish(tell: &Sender<Wish>, turn: u32, what: What) {
-    // It fails only when the work has ended, and then so does this process.
-    let _ = tell.send(Wish { turn, what });
+/// What a note asks for. Nothing when this reader does not know it.
+fn what(order: Order, look: Option<Look>, at: u64) -> Option<What> {
+    match order {
+        Order::Note { about: DRAW, value } => {
+            let (look, part) = look.zip(read_part([at, value]))?;
+            Some(What::Draw(look, part))
+        }
+        Order::Note { about: LETTERS, value } => (value < PAGES as u64).then_some(What::Letters(value as usize)),
+        Order::Note { about: PRINT, .. } => Some(What::Print),
+        _ => None,
+    }
 }
 
 /// What is in the file.
@@ -240,10 +254,7 @@ impl Shown<'_> {
         for wish in wishes {
             match wish.what {
                 What::Draw(look, part) => self.draw(wish.turn, look, part)?,
-                What::Letters(page) => {
-                    self.bytes(wish.turn, LINKS, &self.content.links(page, self.size))?;
-                    self.letters(wish.turn, page)?;
-                }
+                What::Letters(page) => self.letters(wish.turn, page)?,
                 What::Print => self.print(wish.turn)?,
             }
         }
@@ -275,14 +286,15 @@ impl Shown<'_> {
         Ok(true)
     }
 
-    /// The letters of a page, in as many pieces as they need. A page without letters has one too.
+    /// The links of a page and then its letters, in as many pieces as they need. A page without letters has one too.
     fn letters(&self, turn: u32, page: usize) -> Result<()> {
+        self.bytes(turn, LINKS, &self.content.links(page, self.size))?;
         let letters = self.content.page(page).map_or(Vec::new(), |page| page.letters());
         let each = (self.size.saturating_sub(HEAD) / text::EACH).max(1);
         let last = letters.len().div_ceil(each).max(1) - 1;
         for number in 0..=last {
-            let some = &letters[number * each..letters.len().min((number + 1) * each)];
-            let bytes = [&write_head(page, number < last)[..], &text::write(some)].concat();
+            let some: Vec<_> = letters.iter().skip(number * each).take(each).copied().collect();
+            let bytes = [&write_head(page, number < last)[..], &text::write(&some)].concat();
             if !self.bytes(turn, TEXT, &bytes)? {
                 break;
             }

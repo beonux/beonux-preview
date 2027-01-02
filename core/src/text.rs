@@ -164,16 +164,14 @@ impl Text {
     /// ends of lines.
     #[must_use]
     pub fn find(&self, words: &str) -> Vec<Range<usize>> {
-        let wanted: Vec<char> = plain(words.trim().chars().enumerate()).map(|(_, sign)| sign).collect();
-        let all: Vec<(usize, char)> = plain(self.letters.iter().map(|letter| letter.sign).enumerate()).collect();
-        let (mut found, mut at) = (Vec::new(), 0);
+        let wanted: Vec<char> = plain(words.trim().chars()).map(|(_, sign)| sign).collect();
+        let all: Vec<_> = plain(self.letters.iter().map(|letter| letter.sign)).collect();
+        let mut found = Vec::new();
+        let mut at = 0;
         while let Some(some) = all.get(at..at + wanted.len()).filter(|some| !some.is_empty()) {
-            if some.iter().map(|(_, sign)| sign).eq(&wanted) {
-                found.push(some[0].0..some[some.len() - 1].0 + 1);
-                at += wanted.len();
-            } else {
-                at += 1;
-            }
+            let is_same = some.iter().map(|(_, sign)| sign).eq(&wanted);
+            found.extend(is_same.then(|| range(some)));
+            at += if is_same { wanted.len() } else { 1 };
         }
         found
     }
@@ -187,14 +185,16 @@ impl Text {
     /// The word around a letter, or the letter alone when it belongs to none.
     #[must_use]
     pub fn word(&self, at: usize) -> Range<usize> {
-        let inside = |number: &usize| self.letters[*number].sign.is_alphanumeric();
-        let at = at.min(self.letters.len());
-        let after = (at..self.letters.len()).take_while(inside).count();
-        if after == 0 {
-            return at..(at + 1).min(self.letters.len());
+        let (before, after) = self.letters.split_at(at.min(self.letters.len()));
+        let inside = |letter: &&Letter| letter.sign.is_alphanumeric();
+        let on = after.iter().take_while(inside).count();
+        let back = before.iter().rev().take_while(inside).count();
+        let at = before.len();
+        if on == 0 {
+            at..at + after.len().min(1)
+        } else {
+            at - back..at + on
         }
-        let before = (0..at).rev().take_while(inside).count();
-        at - before..at + after
     }
 
     /// The letters as they are copied.
@@ -224,10 +224,17 @@ impl Text {
     }
 }
 
+/// From the first of these signs to the last. There is one at least.
+fn range(signs: &[(usize, char)]) -> Range<usize> {
+    signs[0].0..signs[signs.len() - 1].0 + 1
+}
+
 /// Signs as they are compared: small, written out, and with one space for any number of them.
-fn plain(signs: impl Iterator<Item = (usize, char)>) -> impl Iterator<Item = (usize, char)> {
+/// Each stands with the number of the sign that it comes from.
+fn plain(signs: impl Iterator<Item = char>) -> impl Iterator<Item = (usize, char)> {
     let mut space = false;
     signs
+        .enumerate()
         .filter(move |(_, sign)| {
             let before = std::mem::replace(&mut space, sign.is_whitespace());
             !(before && space)

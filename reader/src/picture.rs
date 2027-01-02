@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::Read;
 
 use beonux_preview_core::ask::Trouble;
-use beonux_preview_core::photo::{self, Photo, Stands};
+use beonux_preview_core::photo::{self, About, Photo, Stands};
 use beonux_preview_core::view::Size;
 use cairo::{Context, Extend, Format, ImageSurface};
 use gtk::prelude::*;
@@ -34,18 +34,12 @@ impl Unpacked {
         let mut bytes = Vec::new();
         file.take(BYTES).read_to_end(&mut bytes).map_err(|_| Trouble::Broken)?;
         let kind = photo::kind(&bytes);
-        if photo::is_heif(&bytes) {
-            let (points, photo, about) = heif::unpack(&bytes)?;
-            let facts = facts::of_picture(kind, photo, about);
-            return Ok(Self { points, photo, facts });
-        }
-        let photo = photo::read(&bytes).ok_or(Trouble::Broken)?;
-        if photo.is_too_large() {
-            return Err(Trouble::Large);
-        }
-        let facts = facts::of_picture(kind, photo, photo::about(&bytes));
-        let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).map_err(|_| Trouble::Broken)?;
-        let points = unpack(&texture).map_err(|_| Trouble::Large)?;
+        let (points, photo, about) = if photo::is_heif(&bytes) {
+            heif::unpack(&bytes)?
+        } else {
+            by_gtk(bytes)?
+        };
+        let facts = facts::of_picture(kind, photo, about);
         Ok(Self { points, photo, facts })
     }
 
@@ -74,6 +68,18 @@ impl Unpacked {
         paper.source().set_extend(Extend::Pad);
         paper.fill()
     }
+}
+
+/// The points of a PNG, a JPEG or a TIFF, its head, and what it says about itself.
+fn by_gtk(bytes: Vec<u8>) -> Result<(ImageSurface, Photo, About), Trouble> {
+    let photo = photo::read(&bytes).ok_or(Trouble::Broken)?;
+    if photo.is_too_large() {
+        return Err(Trouble::Large);
+    }
+    let about = photo::about(&bytes);
+    let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).map_err(|_| Trouble::Broken)?;
+    let points = unpack(&texture).map_err(|_| Trouble::Large)?;
+    Ok((points, photo, about))
 }
 
 /// The points of a picture: blue, green, red and cover for each, in the colours of a screen.

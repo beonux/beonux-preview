@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The app as a person uses it, in a real GTK on a screen that nobody sees.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![cfg_attr(not(target_os = "linux"), allow(missing_docs))]
 
 #[cfg(not(target_os = "linux"))]
@@ -20,7 +23,13 @@ mod linux {
 
     mod hostile;
     mod letters;
+    mod made;
+    mod reach;
+    mod states;
     mod whole;
+    mod widths;
+
+    use made::{drawn, file_of, pdf};
 
     const LOCKED: &[u8] = include_bytes!("../../reader/tests/files/locked.pdf");
 
@@ -30,34 +39,37 @@ mod linux {
         if std::env::args().next().unwrap().ends_with("beonux-preview-reader") {
             return hostile::main();
         }
-        // The app looks for its reader beside itself. Cargo puts it beside the app, and a test elsewhere.
-        let beside = std::env::current_exe().unwrap().with_file_name("beonux-preview-reader");
-        let _ = std::fs::remove_file(&beside);
-        let reader = PathBuf::from(env!("CARGO_BIN_EXE_beonux-preview")).with_file_name("beonux-preview-reader");
-        assert!(reader.exists(), "run `make window`, which builds the reader first");
-        std::os::unix::fs::symlink(reader, &beside).unwrap();
+        if std::env::var_os("BEONUX_TRY").is_none() {
+            std::process::exit(without_the_apps_of_this_computer());
+        }
+        put_the_reader_beside_this_test();
         // `run` owns the main loop as long as the app lives. Here nothing runs, so it is owned here.
         let work = glib::MainContext::default();
         let owner = work.acquire().unwrap();
         let app = beonux_preview::app();
         app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
         app.register(gio::Cancellable::NONE).unwrap();
-        let tries: [(&str, Try); 24] = [
+        let tries: [(&str, Try); 29] = [
             ("without a file the window says how to open one", without_a_file),
             ("the first page is drawn in its colours", colours),
-            ("every button has room for a finger", room_for_a_finger),
+            ("every button has room for a finger", widths::room_for_a_finger),
+            ("nothing is cut off in any width", widths::every),
+            ("nor with the largest letters", widths::large),
             ("the buttons turn pages, sizes and the page itself", buttons),
             ("a pinch and the wheel enlarge", pinch_and_wheel),
             ("a picture has no pages to turn", picture),
             ("a locked file opens with its password and no other", locked),
             ("a file that cannot be shown says why", refused),
+            ("a file that nobody may read says so", states::forbidden),
             ("a closed window ends its reader", ends),
             ("a hostile reader cannot stop the window", hostile_reader),
             ("two pages are drawn at once", two_pages),
             ("without a reader the window says so", no_reader),
             ("the program itself starts", program),
+            ("a package brings a reader that is found", states::installed),
             ("the panel says what is known about the file", whole::about),
-            ("the Beonux symbol opens the menu of the file", menu),
+            ("the Beonux symbol opens the menu of the file", whole::menu),
+            ("its last line tells about the app", whole::tell),
             ("a photo says its day and its place", whole::photo),
             ("a link shows where it leads before it opens", whole::links),
             ("the keys reach every link", whole::link_keys),
@@ -71,12 +83,41 @@ mod linux {
             ("a finger chooses letters only after a rest", letters::finger),
             ("two clicks and the keys choose too", letters::clicks_and_keys),
         ];
+        if std::env::var("BEONUX_TRY").is_ok_and(|word| word == "widths") {
+            return widths::every(&app);
+        }
         for (name, attempt) in tries {
             attempt(&app);
             println!("ok    {name}");
         }
+        reach::assert_that_so_many_were_tried(50);
         drop(owner);
         hostile::a_reader_is_heard_when_nobody_owns_the_loop(&app);
+    }
+
+    /// The app looks for its reader beside itself. Cargo puts it beside the app, and a test elsewhere.
+    fn put_the_reader_beside_this_test() {
+        let beside = std::env::current_exe().unwrap().with_file_name("beonux-preview-reader");
+        let _ = std::fs::remove_file(&beside);
+        let reader = PathBuf::from(env!("CARGO_BIN_EXE_beonux-preview")).with_file_name("beonux-preview-reader");
+        assert!(reader.exists(), "run `make window`, which builds the reader first");
+        std::os::unix::fs::symlink(reader, &beside).unwrap();
+    }
+
+    /// Run again with an empty home and no app, or an address that a test opens would reach the person's browser.
+    fn without_the_apps_of_this_computer() -> i32 {
+        let home = std::env::temp_dir().join(format!("beonux-preview-window-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let mut again = std::process::Command::new(std::env::current_exe().unwrap());
+        for name in ["XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_HOME", "XDG_DATA_DIRS"] {
+            again.env(name, &home);
+        }
+        again.env("GSETTINGS_SCHEMA_DIR", "/usr/share/glib-2.0/schemas");
+        let done = again.env("BEONUX_TRY", "1").status().unwrap();
+        // French words are longer. The language is chosen once for each program.
+        let french = again.env("BEONUX_TRY", "widths").env("LC_ALL", "fr_FR.UTF-8").status();
+        let _ = std::fs::remove_dir_all(home);
+        done.code().unwrap_or(1) + french.unwrap().code().unwrap_or(1)
     }
 
     /// Let GTK work until this holds.
@@ -175,70 +216,10 @@ mod linux {
         }
 
         fn close(self, app: &gtk::Application) {
+            reach::assert_that_each_control_is_reached(&self.0);
             self.0.close();
             until("the window is closed", || app.windows().is_empty());
         }
-    }
-
-    fn menu(app: &gtk::Application) {
-        let seen = Seen::open(app, "menu.pdf", &pdf(1));
-        until("the bar is there", || !seen.parts::<gtk::MenuButton>().is_empty());
-        let bee = seen.parts::<gtk::MenuButton>().remove(0);
-        let place = bee.compute_bounds(&seen.0).unwrap();
-        assert!(place.x() < 21.0 && place.y() < 21.0, "top left: {place:?}");
-        bee.popup();
-        let popover = bee.popover().unwrap();
-        let rows: Vec<gtk::Button> = all(popover.upcast_ref())
-            .into_iter()
-            .filter_map(|part| part.downcast().ok())
-            .collect();
-        let does: Vec<_> = rows.iter().filter_map(|row| row.action_name()).collect();
-        assert_eq!(does, ["win.open", "win.print", "win.about"]);
-        assert!(rows.iter().all(|row| row.is_sensitive()));
-        rows[2].emit_clicked();
-        until("the panel about the file", || seen.says("Print…"));
-        assert!(!bee.is_active(), "the menu is closed again");
-        seen.close(app);
-    }
-
-    /// A PDF whose pages have a red upper half and a blue lower one.
-    fn pdf(count: usize) -> Vec<u8> {
-        drawn(&vec![
-            "0 0 1 rg 0 0 600 800 re f 1 0 0 rg 0 400 600 400 re f".to_owned();
-            count
-        ])
-    }
-
-    /// A PDF with these drawings on pages of 600 by 800, and a font F.
-    fn drawn(drawings: &[String]) -> Vec<u8> {
-        let mut objects = vec!["<</Type/Catalog/Pages 2 0 R>>".to_owned(), String::new()];
-        let mut kids = String::new();
-        let count = drawings.len();
-        for drawing in drawings {
-            objects.push(format!("<</Length {}>>stream\n{drawing}\nendstream", drawing.len()));
-            let font = "/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>";
-            let page = format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]{font}/Contents");
-            objects.push(format!("{page} {} 0 R>>", objects.len()));
-            kids += &format!("{} 0 R ", objects.len());
-        }
-        objects[1] = format!("<</Type/Pages/Kids[{kids}]/Count {count}>>");
-        file_of(&objects, "")
-    }
-
-    /// A PDF with these objects, the first of which is its catalogue.
-    fn file_of(objects: &[String], more: &str) -> Vec<u8> {
-        let mut file = "%PDF-1.4\n".to_owned();
-        let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-        for (number, object) in objects.iter().enumerate() {
-            table += &format!("{:010} 00000 n \n", file.len());
-            file += &format!("{} 0 obj{object}endobj\n", number + 1);
-        }
-        let start = file.len();
-        let end = format!(
-            "trailer<</Size {}/Root 1 0 R{more}>>\nstartxref\n{start}\n%%EOF\n",
-            objects.len() + 1
-        );
-        (file + &table + &end).into_bytes()
     }
 
     fn without_a_file(app: &gtk::Application) {
@@ -246,6 +227,10 @@ mod linux {
         let seen = Seen(app.windows().remove(0));
         seen.wait_for("Open a picture or a PDF");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "forward", None);
+        until("the window has its size", || seen.0.width() > 0);
+        whole::open_menu(&seen, &["win.open", "win.guide", "win.about", "app.quit"])
+            .0
+            .popdown();
         seen.press("Open…");
         until("the window to choose a file", || {
             gtk::Window::list_toplevels().len() > 1
@@ -272,21 +257,6 @@ mod linux {
         seen.close(app);
     }
 
-    fn room_for_a_finger(app: &gtk::Application) {
-        let seen = Seen::open(app, "Two.pdf", &pdf(2));
-        seen.wait_for("1 of 2");
-        until("the buttons have their size", || seen.button("Larger").width() > 0);
-        let buttons = seen.parts::<gtk::Button>();
-        assert_eq!(buttons.len(), 9);
-        for button in buttons {
-            let name = name(&button);
-            // With its padding, which `width` leaves out.
-            let edge = button.compute_bounds(&seen.0).unwrap();
-            assert!(edge.width() >= 44.0 && edge.height() >= 44.0, "{name}: {edge:?}");
-        }
-        seen.close(app);
-    }
-
     fn buttons(app: &gtk::Application) {
         let seen = Seen::open(app, "Three.pdf", &pdf(3));
         seen.wait_for("1 of 3");
@@ -301,11 +271,11 @@ mod linux {
         seen.press("Previous page");
         seen.wait_for("1 of 3");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.press("Larger");
-        seen.wait_for("128 %");
+        seen.wait_for("128%");
         seen.press("Smaller");
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.press("As wide as the window");
         until("the page fills the width", || seen.colour(0.01, 0.1) == [255, 0, 0]);
         seen.press("As wide as the window");
@@ -326,7 +296,7 @@ mod linux {
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
         seen.wait_for("1 of 3");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "plain", None);
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         let controllers = seen.sheet().observe_controllers();
         let all: Vec<glib::Object> = (0..controllers.n_items())
             .filter_map(|at| controllers.item(at))
@@ -334,9 +304,9 @@ mod linux {
         let pinch = all.iter().find(|one| one.is::<gtk::GestureZoom>()).unwrap();
         pinch.emit_by_name::<()>("begin", &[&None::<gdk::EventSequence>]);
         pinch.emit_by_name::<()>("scale-changed", &[&2.0]);
-        seen.wait_for("200 %");
+        seen.wait_for("200%");
         pinch.emit_by_name::<()>("scale-changed", &[&0.5]);
-        seen.wait_for("50 %");
+        seen.wait_for("50%");
         let pointer = all.iter().find(|one| one.is::<gtk::EventControllerMotion>()).unwrap();
         pointer.emit_by_name::<()>("motion", &[&50.0, &50.0]);
         let wheel = all.iter().find(|one| one.is::<gtk::EventControllerScroll>()).unwrap();
@@ -349,7 +319,7 @@ mod linux {
             sheet.turn_wheel(true, -1.0, Some((50.0, 50.0))),
             glib::Propagation::Stop
         );
-        seen.wait_for("65 %");
+        seen.wait_for("65%");
         assert_eq!(sheet.turn_wheel(true, 0.0, None), glib::Propagation::Proceed);
         let bar = seen.sheet().property::<Option<gtk::Adjustment>>("vadjustment").unwrap();
         bar.set_value(bar.upper());
@@ -367,7 +337,7 @@ mod linux {
             120,
         );
         let seen = Seen::open(app, "Green.png", &green.save_to_png_bytes());
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         until("green", || seen.colour(0.5, 0.5) == [0, 128, 0]);
         assert_eq!(seen.parts::<gtk::Button>().len(), 6, "no buttons for pages");
         seen.close(app);
@@ -388,7 +358,7 @@ mod linux {
         seen.wait_for("This password does not open it. Try again.");
         field.set_text("sésame");
         field.emit_activate();
-        seen.wait_for("100 %");
+        seen.wait_for("100%");
         seen.close(app);
     }
 
@@ -406,12 +376,22 @@ mod linux {
             assert!(seen.says(&format!("{}-{name} cannot be shown", std::process::id())));
             seen.close(app);
         }
-        for place in ["/nowhere/Lost.pdf", "/usr"] {
-            let seen = Seen::open_at(app, &place.into());
+        // Nobody writes into the pipe, so whoever opens it waits for ever.
+        let pipe = std::env::temp_dir().join(format!("beonux-preview-pipe-{}.pdf", std::process::id()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&pipe)
+                .status()
+                .unwrap()
+                .success()
+        );
+        for place in [PathBuf::from("/nowhere/Lost.pdf"), "/usr".into(), pipe.clone()] {
+            let seen = Seen::open_at(app, &place);
             let reason = "It could not be opened. Check that it is still there and that you may read it.";
-            assert!(seen.says(reason), "{place}");
+            assert!(seen.says(reason), "{}", place.display());
             seen.close(app);
         }
+        std::fs::remove_file(pipe).unwrap();
     }
 
     /// How many readers this process has. A process that has ended has no words left.
@@ -453,6 +433,8 @@ mod linux {
             seen.wait_for("It is damaged, or it is neither a picture nor a PDF.");
             seen.close(app);
         }
+        whole::said_twice(app);
+        whole::long_paper(app);
         let seen = Seen::open(app, "Any.pdf", hostile::SILENT.as_bytes());
         seen.wait_for("Opening…");
         assert!(seen.button("Open…").is_sensitive(), "another file can be opened");

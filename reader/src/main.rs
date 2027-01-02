@@ -4,6 +4,9 @@
 //! The window starts one for each file: `beonux-preview-reader COUNT SIZE`, with the open
 //! file and the three ends of a hand-over. It ends when the window does.
 
+#![deny(unsafe_code)] // Three files call Poppler and libheif, which are written in C. Each says so at its top.
+#![warn(missing_docs)]
+
 #[cfg(target_os = "linux")]
 mod facts;
 #[cfg(target_os = "linux")]

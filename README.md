@@ -60,16 +60,16 @@
 
 ## Install
 
-**In preparation.** There is no package yet, and no Beonux image has the app. You can build it on Linux:
+**In preparation.** The app is part of the Beonux image, which has no release yet, and there is no package for other systems. You can build it on Linux:
 
 ```sh
-git clone --branch feat/v0.0.1 https://github.com/beonux/beonux-preview.git
+git clone https://github.com/beonux/beonux-preview.git
 cd beonux-preview
 make app
 sudo make install
 ```
 
-`make install` puts the app, its reader and its entry for the launcher under `/usr`.
+`sudo make install` puts the app, its reader and its entry for the launcher under `/usr`. `sudo make uninstall` takes them away again. [Packaging](docs/packaging.md) is for those who bring it to another distribution.
 
 ---
 
@@ -118,12 +118,18 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 | [beonux-preview](https://github.com/beonux/beonux-preview) | Pictures and PDF files. In preparation. | Apps |
 | [beonux-video](https://github.com/beonux/beonux-video) | Video Player. In preparation. | Apps |
 | [beonux-music](https://github.com/beonux/beonux-music) | Audio Player. In preparation. | Apps |
+| [beonux-terminal](https://github.com/beonux/beonux-terminal) | Terminal, for people who type commands. In preparation. | Apps |
+| [beonux-calculator](https://github.com/beonux/beonux-calculator) | Calculator, with exact fractions, units and a list of sums. In preparation. | Apps |
+| [beonux-app-store](https://github.com/beonux/beonux-app-store) | Apps: find and get what does a task. In preparation. | Apps |
+| [beonux-calendar](https://github.com/beonux/beonux-calendar) | Calendar, kept in one file on the computer. In preparation. | Apps |
+| [beonux-clock](https://github.com/beonux/beonux-clock) | Clock: world times, alarms, a stopwatch and timers. In preparation. | Apps |
 | [beonux-qr](https://github.com/beonux/beonux-qr) | QR codes, as a Rust library. | System |
 | [beonux-passkey](https://github.com/beonux/beonux-passkey) | Passkeys kept on the computer. In preparation. | System |
 | [beonux-decisions](https://github.com/beonux/beonux-decisions) | The rules for updates and for going back, with their proofs. | System |
 | [beonux-upgrade](https://github.com/beonux/beonux-upgrade) | Updates: look for one, try it, keep it or go back. | Maintenance |
 | [beonux-recovery](https://github.com/beonux/beonux-recovery) | Tools that repair a computer that does not start. | Maintenance |
 | [beonux-press](https://github.com/beonux/beonux-press) | Pictures, artwork and facts for reviewers. | Project |
+| [beonux-inventory](https://github.com/beonux/beonux-inventory) | Search everything that Beonux is made of. | System |
 | [beonux-i18n](https://github.com/beonux/beonux-i18n) | The words of every translation, their style rules and one check. | Project |
 | [.github](https://github.com/beonux/.github) | The page of the organisation and the rules of the community. | Project |
 
@@ -141,13 +147,13 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 | Links | Asks before it opens one, with the whole address | Works in the tests |
 | Printing | Through the window of the desktop | Works in the tests |
 | Languages | English and French | Works in the tests |
-| In Beonux | Opened from Files | Not yet: no Beonux image has the app |
+| In Beonux | Opened from Files | Works in the test images |
 
 ---
 
 ## Ecosystem comparison
 
-There is no comparison yet: nobody has measured Preview against another app. [The design](docs/DESIGN.md) says what it leaves out on purpose.
+Preview only shows a file. For notes, forms and other documents take [Papers](https://apps.gnome.org/Papers/) or [Okular](https://apps.kde.org/okular/). [Coming from another viewer](docs/COMPARISON.md) says what is different. Nobody has measured it against another app.
 
 ---
 
@@ -187,11 +193,13 @@ There are no settings. The app follows the desktop between light and dark, and b
 | :--- | :--- |
 | Ctrl and O | Open a file |
 | Ctrl and F | Search |
-| Ctrl with plus, minus or 0 | Larger, smaller, or as it was |
+| Ctrl with plus, minus or 0 | Larger, smaller, or 100% |
 | Ctrl and R | Rotate |
 | Ctrl and I | Show what the file says about itself |
 | Ctrl and P | Print |
+| F1 | Open the Preview User Guide |
 | Ctrl and W | Close the window |
+| Ctrl and Q | Quit Preview |
 
 ---
 
@@ -214,7 +222,9 @@ Preview is an app, so there is no code to copy. Its tests make their own files a
 
 [DEVELOPMENT.md](DEVELOPMENT.md) lists each command and what it needs. [The design](docs/DESIGN.md) lists the steps.
 
-`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other.
+`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too.
+
+`make window` uses the app as a person would, on a screen that nobody sees. It also runs against a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other.
 
 `make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
 
@@ -222,6 +232,8 @@ Preview is an app, so there is no code to copy. Its tests make their own files a
 - A part is never larger than the window, however large the page is.
 - Pages never touch each other.
 - A place that is kept never lies outside its page.
+
+`make anneal` checks the compiled Rust MIR of [`between`](core/src/inside.rs) and [`fits_page`](core/src/limit.rs) directly against their specifications in [`proofs/anneal/`](proofs/anneal/).
 
 ---
 
@@ -238,6 +250,12 @@ Report vulnerabilities according to [`SECURITY.md`](SECURITY.md).
 - [The design](docs/DESIGN.md): what must hold, the limits and the steps
 - [Architecture](docs/ARCHITECTURE.md): the two programs and how a file is opened
 - [Threat model](docs/THREAT_MODEL.md): what it protects against, and what not
+- [Dependencies](docs/DEPENDENCIES.md): what comes from elsewhere, and why
+- [Check who signed it](docs/VERIFYING.md): commits, tags and files
+- [User manual](docs/USER-MANUAL.md): everything that the app does, and its keys. Also [in the Beonux handbook](https://docs.beonux.com/manuals/preview/) from release 0.0.1 on
+- [Coming from another app](docs/COMPARISON.md): how to change, and what is different
+- [Decisions](docs/adr/README.md): what was decided, and why
+- [Packaging](docs/packaging.md): for the maintainers of a distribution
 - [Development](DEVELOPMENT.md): the commands
 - [Contributing](CONTRIBUTING.md) and [support](SUPPORT.md)
 - [Changelog](CHANGELOG.md)

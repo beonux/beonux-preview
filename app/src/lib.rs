@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The window of Beonux Preview. Each file gets a window of its own.
 
+#![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
 mod about;
@@ -11,8 +12,9 @@ mod find;
 mod paper;
 pub mod sheet;
 mod start;
+mod tell;
 mod window;
-mod words;
+pub mod words;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -30,6 +32,15 @@ pub fn app() -> gtk::Application {
         for (action, keys) in window::KEYS {
             app.set_accels_for_action(action, keys);
         }
+        let quit = gio::SimpleAction::new("quit", None);
+        let application = app.clone();
+        quit.connect_activate(move |_, _| {
+            for window in application.windows() {
+                window.close();
+            }
+            application.quit();
+        });
+        app.add_action(&quit);
     });
     app.connect_activate(|app| window::Window::present(app, None));
     app.connect_open(|app, files, _| {

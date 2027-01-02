@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::fs::File;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use beonux_preview_core::ask::Trouble;
 use beonux_preview_core::sight::Zoom;
@@ -22,7 +22,7 @@ use crate::words::{reason, say};
 mod whole;
 
 /// The keys of each action.
-pub const KEYS: [(&str, &[&str]); 15] = [
+pub const KEYS: [(&str, &[&str]); 17] = [
     ("win.open", &["<Control>o"]),
     ("win.larger", &["<Control>plus", "<Control>equal", "<Control>KP_Add"]),
     ("win.smaller", &["<Control>minus", "<Control>KP_Subtract"]),
@@ -33,11 +33,13 @@ pub const KEYS: [(&str, &[&str]); 15] = [
     ("win.search", &["<Control>f"]),
     ("win.copy", &["<Control>c"]),
     ("win.choose-all", &["<Control>a"]),
-    ("win.about", &["<Control>i"]),
+    ("win.info", &["<Control>i"]),
     ("win.print", &["<Control>p"]),
     ("win.next-link", &["<Control>l"]),
     ("win.away", &["Escape"]),
-    ("window.close", &["<Control>w", "<Control>q"]),
+    ("win.guide", &["F1"]),
+    ("window.close", &["<Control>w"]),
+    ("app.quit", &["<Control>q"]),
 ];
 
 /// The width and the height at first: the golden ratio.
@@ -56,6 +58,35 @@ pub const KINDS: [&str; 7] = [
 
 /// The name of an action, and what it does.
 type Action = (&'static str, fn(&Rc<Window>));
+
+/// What each action does.
+const ACTIONS: [Action; 19] = [
+    ("open", Window::choose),
+    ("larger", |this| this.sheet.step(true, None)),
+    ("smaller", |this| this.sheet.step(false, None)),
+    ("plain", |this| {
+        this.sheet.zoom(Zoom::Dots(beonux_preview_core::view::PLAIN))
+    }),
+    ("turn", |this| this.sheet.turn()),
+    ("back", |this| beside(&this.sheet, false)),
+    ("forward", |this| beside(&this.sheet, true)),
+    ("search", |this| this.find.open()),
+    ("end-search", |this| this.find.close()),
+    ("copy", |this| this.copy()),
+    ("choose-all", |this| this.sheet.pick_all()),
+    ("info", |this| this.bar.about.set_active(!this.bar.about.is_active())),
+    ("guide", |this| {
+        crate::tell::guide(&this.window);
+    }),
+    ("about", |this| {
+        crate::tell::open(&this.window);
+    }),
+    ("print", |this| this.print()),
+    ("share", |this| this.share()),
+    ("next-link", |this| this.sheet.next_link()),
+    ("follow", |this| this.follow()),
+    ("away", |this| this.put_away()),
+];
 
 /// The file that is shown.
 struct Opened {
@@ -89,80 +120,71 @@ pub struct Window {
 impl Window {
     /// Open a window, with a file or without.
     pub fn present(app: &gtk::Application, file: Option<&gio::File>) {
-        let this = Rc::new_cyclic(|weak: &std::rc::Weak<Self>| {
-            let on = weak.clone();
-            let sheet = Sheet::new(move |news| {
-                // The news may come while the sheet still changes, so they are read a moment later.
-                let on = on.clone();
-                glib::idle_add_local_once(move || on.upgrade().iter().for_each(|this| this.hear(news)));
-            });
-            let on = weak.clone();
-            let start = Start::new(move |password| on.upgrade().iter().for_each(|this| this.unlock(password)));
-            let bar = Bar::new(&sheet);
-            let scrolled = gtk::ScrolledWindow::builder()
-                .child(&sheet)
-                .hexpand(true)
-                .vexpand(true)
-                .build();
-            let pages = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            pages.append(&bar.all);
-            let find = Find::new(&sheet);
-            pages.append(&find.all);
-            let copy = gtk::Button::builder()
-                .label(say("Copy"))
-                .action_name("win.copy")
-                .css_classes(["main", "copy"])
-                .halign(gtk::Align::Center)
-                .valign(gtk::Align::End)
-                .visible(false)
-                .build();
-            let over = gtk::Overlay::builder().child(&scrolled).build();
-            over.add_overlay(&copy);
-            let (card, about) = (Card::new(), About::new());
-            over.add_overlay(&about.all);
-            over.add_overlay(&card.all);
-            bar.about
-                .bind_property("active", &about.all, "visible")
-                .bidirectional()
-                .build();
-            pages.append(&over);
-            let stack = gtk::Stack::new();
-            stack.add_named(&start.all, Some("start"));
-            stack.add_named(&pages, Some("pages"));
-            let window = gtk::ApplicationWindow::builder()
-                .application(app)
-                .title(say("Preview"))
-                .default_width(SIZE.0)
-                .default_height(SIZE.1)
-                .decorated(false)
-                .child(&stack)
-                .css_classes(["beonux"])
-                .build();
-            Self {
-                window,
-                stack,
-                sheet,
-                bar,
-                find,
-                copy,
-                card,
-                about,
-                start,
-                file: RefCell::default(),
-                paper: RefCell::default(),
-                tried: Cell::default(),
-                waits: Cell::default(),
-                ends: gio::Cancellable::new(),
-            }
-        });
+        let this = Rc::new_cyclic(|weak| Self::new(app, weak));
         this.add_actions();
         if let Some(file) = file {
             this.open(file);
         }
-        // The window holds what is in it, until it is closed. `destroy` would come too late: GTK
-        // sends it when nobody holds the window any more, and the reader would live on.
-        let held = RefCell::new(Some(Rc::clone(&this)));
-        this.window.connect_close_request(move |window| {
+        this.live();
+        this.window.present();
+    }
+
+    fn new(app: &gtk::Application, weak: &Weak<Self>) -> Self {
+        let on = weak.clone();
+        let sheet = Sheet::new(move |news| {
+            // The news may come while the sheet still changes, so they are read a moment later.
+            let on = on.clone();
+            glib::idle_add_local_once(move || on.upgrade().iter().for_each(|this| this.hear(news)));
+        });
+        let on = weak.clone();
+        let start = Start::new(move |password| on.upgrade().iter().for_each(|this| this.unlock(password)));
+        let (bar, find) = (Bar::new(&sheet), Find::new(&sheet));
+        let (card, about) = (Card::new(), About::new());
+        let copy = gtk::Button::builder()
+            .label(say("Copy"))
+            .action_name("win.copy")
+            .css_classes(["plain", "copy"])
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::End)
+            .visible(false)
+            .build();
+        bar.about
+            .bind_property("active", &about.all, "visible")
+            .bidirectional()
+            .build();
+        let pages = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        pages.append(&bar.all);
+        pages.append(&find.all);
+        pages.append(&over(
+            &sheet,
+            &[copy.upcast_ref(), about.all.upcast_ref(), card.all.upcast_ref()],
+        ));
+        let stack = gtk::Stack::new();
+        stack.add_named(&start.all, Some("start"));
+        stack.add_named(&pages, Some("pages"));
+        Self {
+            window: framed(app, &stack),
+            stack,
+            sheet,
+            bar,
+            find,
+            copy,
+            card,
+            about,
+            start,
+            file: RefCell::default(),
+            paper: RefCell::default(),
+            tried: Cell::default(),
+            waits: Cell::default(),
+            ends: gio::Cancellable::new(),
+        }
+    }
+
+    /// The window holds what is in it, until it is closed. `destroy` would come too late: GTK sends it when nobody
+    /// holds the window any more, and the reader would live on.
+    fn live(self: &Rc<Self>) {
+        let held = RefCell::new(Some(Rc::clone(self)));
+        self.window.connect_close_request(move |window| {
             if held.borrow().as_ref().is_some_and(|this| this.must_wait()) {
                 window.set_visible(false);
                 return glib::Propagation::Stop;
@@ -170,7 +192,16 @@ impl Window {
             drop(held.take());
             glib::Propagation::Proceed
         });
-        this.window.present();
+        let weak = Rc::downgrade(self);
+        self.window.connect_realize(move |window| {
+            window.surface().iter().for_each(|surface| fits(surface, &weak));
+        });
+    }
+
+    /// Put the parts where the width of the window has room for them.
+    fn fit(&self) {
+        self.bar.fit(self.window.width());
+        self.find.fit(self.window.width());
     }
 
     /// End what the desktop does for this window, and say whether something still has to end.
@@ -193,28 +224,7 @@ impl Window {
     }
 
     fn add_actions(self: &Rc<Self>) {
-        let actions: [Action; 17] = [
-            ("open", Self::choose),
-            ("larger", |this| this.sheet.step(true, None)),
-            ("smaller", |this| this.sheet.step(false, None)),
-            ("plain", |this| {
-                this.sheet.zoom(Zoom::Dots(beonux_preview_core::view::PLAIN))
-            }),
-            ("turn", |this| this.sheet.turn()),
-            ("back", |this| beside(&this.sheet, false)),
-            ("forward", |this| beside(&this.sheet, true)),
-            ("search", |this| this.find.open()),
-            ("end-search", |this| this.find.close()),
-            ("copy", |this| this.copy()),
-            ("choose-all", |this| this.sheet.pick_all()),
-            ("about", |this| this.bar.about.set_active(!this.bar.about.is_active())),
-            ("print", |this| this.print()),
-            ("share", |this| this.share()),
-            ("next-link", |this| this.sheet.next_link()),
-            ("follow", |this| this.follow()),
-            ("away", |this| this.put_away()),
-        ];
-        for (name, work) in actions {
+        for (name, work) in ACTIONS {
             let action = gio::SimpleAction::new(name, None);
             let on = Rc::downgrade(self);
             action.connect_activate(move |_, _| on.upgrade().iter().for_each(work));
@@ -252,9 +262,9 @@ impl Window {
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         self.window.set_title(Some(&name));
         self.tried.set(false);
-        let opened = place.path().and_then(|path| File::open(path).ok());
-        // A folder opens as well, but nobody can read it like a file.
-        match opened.filter(|file| file.metadata().is_ok_and(|about| about.is_file())) {
+        // A folder opens as well, but nobody can read it like a file. Opening a pipe would wait for its other end.
+        let is_file = |path: &std::path::PathBuf| path.is_file();
+        match place.path().filter(is_file).and_then(|path| File::open(path).ok()) {
             Some(file) => {
                 let place = place.clone();
                 self.file.replace(Some(Opened { file, name, place }));
@@ -306,11 +316,12 @@ impl Window {
             self.bar.update(state);
             self.bar.has_letters(self.sheet.has_letters());
             self.find.update();
+            self.fit();
             let (page, count, percent) = state;
             self.say_printing(count);
             self.copy
                 .set_visible(self.sheet.chosen().is_some() && !self.card.all.is_visible());
-            let said = say(&format!("Page {} of {count}, {percent} %", page + 1));
+            let said = say(&format!("Page {} of {count}, {percent}%", page + 1));
             self.sheet.update_property(&[gtk::accessible::Property::Label(&said)]);
         });
     }
@@ -336,4 +347,44 @@ impl Window {
                 .say(&say(&format!("{name} cannot be shown")), &say(reason(trouble)));
         }
     }
+}
+
+/// The pages, and what lies on them.
+fn over(sheet: &Sheet, parts: &[&gtk::Widget]) -> gtk::Overlay {
+    let scrolled = gtk::ScrolledWindow::builder()
+        .child(sheet)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
+    let over = gtk::Overlay::builder().child(&scrolled).build();
+    parts.iter().for_each(|part| over.add_overlay(*part));
+    over
+}
+
+/// Tell the window when it has another size.
+fn fits(surface: &gtk::gdk::Surface, weak: &Weak<Window>) {
+    let weak = weak.clone();
+    surface.connect_layout(move |_, _, _| {
+        let weak = weak.clone();
+        // The parts have their new size after this.
+        glib::idle_add_local_once(move || weak.upgrade().iter().for_each(|this| this.fit()));
+    });
+}
+
+fn framed(app: &gtk::Application, all: &gtk::Stack) -> gtk::ApplicationWindow {
+    // It lets the window become narrower than its parts, which then stand below each other.
+    let room = gtk::ScrolledWindow::builder()
+        .child(all)
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .build();
+    gtk::ApplicationWindow::builder()
+        .application(app)
+        .title(say("Preview"))
+        .default_width(SIZE.0)
+        .default_height(SIZE.1)
+        .decorated(false)
+        .child(&room)
+        .css_classes(["beonux"])
+        .build()
 }

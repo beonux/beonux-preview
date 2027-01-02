@@ -9,28 +9,36 @@ enum Value {
     List(Vec<(u16, Value)>),
 }
 
+impl Value {
+    /// Its kind, how many there are, and the bytes that stand at this place of the file.
+    fn written(&self, far: usize) -> (u16, usize, Vec<u8>) {
+        match self {
+            Self::Text(text) => (2, text.len(), text.as_bytes().to_vec()),
+            Self::Three(parts) => {
+                let numbers = parts.iter().flat_map(|&(above, below)| [above, below]);
+                (5, 3, numbers.flat_map(u32::to_be_bytes).collect())
+            }
+            Self::List(tags) => (4, 1, list(far, tags)),
+        }
+    }
+}
+
 /// A list of tags that stands at this place of the file, and behind it what its tags lead to.
 fn list(at: usize, tags: &[(u16, Value)]) -> Vec<u8> {
     let mut far = at + 2 + 12 * tags.len();
     let (mut near, mut behind) = ((tags.len() as u16).to_be_bytes().to_vec(), Vec::new());
     for (name, value) in tags {
-        let (kind, count, bytes) = match value {
-            Value::Text(text) => (2_u16, text.len(), text.as_bytes().to_vec()),
-            Value::Three(parts) => {
-                let numbers = parts.iter().flat_map(|&(above, below)| [above, below]);
-                (5, 3, numbers.flat_map(u32::to_be_bytes).collect())
-            }
-            Value::List(tags) => (4, 1, list(far, tags)),
-        };
+        let (kind, count, mut bytes) = value.written(far);
         near.extend([name.to_be_bytes(), kind.to_be_bytes()].concat());
         near.extend((count as u32).to_be_bytes());
         if kind == 2 && count <= 4 {
-            near.extend([&bytes[..], &[0; 4][count..]].concat());
-            continue;
+            bytes.resize(4, 0);
+            near.extend(bytes);
+        } else {
+            near.extend((far as u32).to_be_bytes());
+            far += bytes.len();
+            behind.extend(bytes);
         }
-        near.extend((far as u32).to_be_bytes());
-        far += bytes.len();
-        behind.extend(bytes);
     }
     near.extend(behind);
     near
@@ -114,8 +122,22 @@ fn a_place_that_cannot_be_is_not_said() {
     assert_eq!(place(90, "N"), Some([90.0, 1.0]));
     assert_eq!(place(91, "N"), None);
     assert_eq!(place(1, "\0"), None);
-    let nothing = Value::List(vec![(1, Value::Text("N")), (2, Value::Three([(1, 0); 3]))]);
-    assert_eq!(about(&photo(&[(PLACE, nothing)])).place, None);
+    // Nothing below the line of a fraction, in the degrees, the minutes and the seconds.
+    for wrong in 0..3 {
+        let mut parts = [(1, 1); 3];
+        parts[wrong].1 = 0;
+        let nothing = Value::List(vec![(1, Value::Text("N")), (2, Value::Three(parts))]);
+        assert_eq!(about(&photo(&[(PLACE, nothing)])).place, None);
+    }
+}
+
+#[test]
+fn a_place_with_two_fractions_is_no_place() {
+    let mut bytes = photo(&[(PLACE, paris("N", "E"))]);
+    let count = [0, 2, 0, 5, 0, 0, 0, 3];
+    let at = bytes.windows(8).position(|eight| eight == count).unwrap();
+    bytes[at + 7] = 2;
+    assert_eq!(about(&bytes).place, None);
 }
 
 #[test]

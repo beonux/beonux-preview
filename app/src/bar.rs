@@ -2,12 +2,15 @@
 //! The bar above the pages.
 
 use beonux_look::button::{round, toggle};
-use beonux_look::menu::{self, Line};
+use beonux_look::menu::{self, End, Line};
 use beonux_preview_core::sight::Zoom;
 use gtk::prelude::*;
 
 use crate::sheet::Sheet;
 use crate::words::say;
+
+/// The space at both ends of a row.
+pub const EDGES: i32 = 2 * 13;
 
 /// The buttons and what they say.
 #[derive(Debug)]
@@ -22,6 +25,37 @@ pub struct Bar {
     forward: gtk::Button,
     page: gtk::Label,
     percent: gtk::Label,
+    menu: gtk::MenuButton,
+    turn: gtk::Button,
+    /// The pages and the sizes, in the first row or below it.
+    middle: gtk::Box,
+    sizes: gtk::Box,
+    rows: [gtk::Box; 2],
+}
+
+/// A row and a second one below it for what has no room in the first.
+pub fn two_rows(classes: &[&str], spacing: i32) -> (gtk::Box, [gtk::Box; 2]) {
+    let all = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .css_classes(classes.to_vec())
+        .build();
+    let rows = [spacing, 0].map(|spacing| gtk::Box::builder().spacing(spacing).build());
+    rows.iter().for_each(|row| all.append(row));
+    (all, rows)
+}
+
+/// The room that a part needs, none while it is hidden.
+pub fn need(part: &impl IsA<gtk::Widget>) -> i32 {
+    part.measure(gtk::Orientation::Horizontal, -1).0
+}
+
+/// Put a part into this row, behind another one, unless it is there.
+pub fn put(part: &impl IsA<gtk::Widget>, row: &gtk::Box, behind: Option<&gtk::Widget>) {
+    let old = part.parent().and_downcast::<gtk::Box>();
+    if old.as_ref() != Some(row) {
+        old.iter().for_each(|old| old.remove(part));
+        row.insert_child_after(part, behind);
+    }
 }
 
 impl Bar {
@@ -33,7 +67,7 @@ impl Bar {
         let larger = round("zoom-in-symbolic", &say("Larger"));
         let wide = toggle("zoom-fit-best-symbolic", &say("As wide as the window"));
         let turn = round("object-rotate-right-symbolic", &say("Turn to the right"));
-        let search = round("edit-find-symbolic", &say("Search in this file"));
+        let search = round("system-search-symbolic", &say("Search in this file"));
         search.set_action_name(Some("win.search"));
         let about = toggle("help-about-symbolic", &say("About this file, print"));
         smaller.set_action_name(Some("win.smaller"));
@@ -55,19 +89,21 @@ impl Bar {
             larger.upcast_ref(),
             wide.upcast_ref(),
         ];
-        let all = gtk::Box::builder().css_classes(["bar"]).spacing(13).build();
-        all.append(&menu());
+        let (all, rows) = two_rows(&["bar"], 13);
+        let menu = menu(true);
+        rows[0].append(&menu);
         let middle = gtk::Box::builder()
             .hexpand(true)
             .halign(gtk::Align::Center)
             .spacing(21)
             .build();
         middle.append(&pages);
-        middle.append(&group(&sizes));
-        all.append(&middle);
-        all.append(&turn);
-        all.append(&search);
-        all.append(&about);
+        let sizes = group(&sizes);
+        middle.append(&sizes);
+        rows[0].append(&middle);
+        rows[0].append(&turn);
+        rows[0].append(&search);
+        rows[0].append(&about);
         Self {
             all,
             pages,
@@ -77,7 +113,30 @@ impl Bar {
             forward,
             page,
             percent,
+            menu,
+            turn,
+            middle,
+            sizes,
+            rows,
         }
+    }
+
+    /// Where the window has no room for all in one row, the pages and the sizes stand below it, and in a very narrow
+    /// one below each other.
+    pub fn fit(&self, width: i32) {
+        let middle = need(&self.pages) + need(&self.sizes) + self.middle.spacing();
+        let others = need(&self.menu) + need(&self.turn) + need(&self.search) + need(&self.about);
+        let is_low = width < middle + others + 4 * self.rows[0].spacing() + EDGES;
+        self.menu.set_hexpand(is_low);
+        self.menu.set_halign(gtk::Align::Start);
+        self.rows[1].set_visible(is_low);
+        self.middle.set_orientation(if width < middle + EDGES {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        });
+        let behind = (!is_low).then(|| self.menu.upcast_ref());
+        put(&self.middle, &self.rows[usize::from(is_low)], behind);
     }
 
     /// A picture has no letters, so there is nothing to search.
@@ -91,7 +150,7 @@ impl Bar {
         self.back.set_sensitive(page > 0);
         self.forward.set_sensitive(page + 1 < count);
         self.page.set_label(&say(&format!("{} of {count}", page + 1)));
-        self.percent.set_label(&say(&format!("{percent} %")));
+        self.percent.set_label(&say(&format!("{percent}%")));
     }
 }
 
@@ -102,22 +161,37 @@ pub fn beside(sheet: &Sheet, forward: bool) {
     }
 }
 
-/// What a person does with the whole file, behind the Beonux symbol.
-fn menu() -> gtk::MenuButton {
+/// The bar of a window without pages. The Beonux symbol stands where it stands above pages.
+pub fn without_pages() -> gtk::Box {
+    let bar = gtk::Box::builder().css_classes(["bar", "empty"]).build();
+    bar.append(&menu(false));
+    bar
+}
+
+/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open, then the guide, about and quit.
+fn menu(has_pages: bool) -> gtk::MenuButton {
     let (open, print, about) = (say("Open…"), say("Print…"), say("About this file"));
+    let (guide, tell, quit) = (say("Preview User Guide"), say("About Preview"), say("Quit Preview"));
     let line = |symbol, name, keys, action| Line {
         symbol,
         name,
         keys,
         action,
     };
-    menu::of(
+    let of_the_file = [
+        line("printer-symbolic", &print, "Ctrl P", "win.print"),
+        line("help-about-symbolic", &about, "Ctrl I", "win.info"),
+    ];
+    let mut lines = vec![line("document-open-symbolic", &open, "Ctrl O", "win.open")];
+    lines.extend(of_the_file.iter().filter(|_| has_pages));
+    menu::whole(
         &say("App menu"),
-        &[
-            line("document-open-symbolic", &open, "Ctrl O", "win.open"),
-            line("printer-symbolic", &print, "Ctrl P", "win.print"),
-            line("help-about-symbolic", &about, "Ctrl I", "win.about"),
-        ],
+        &lines,
+        &End {
+            guide: &guide,
+            about: &tell,
+            quit: &quit,
+        },
     )
 }
 

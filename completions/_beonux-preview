@@ -1,0 +1,10 @@
+#compdef beonux-preview
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau and Beonux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+_arguments \
+    '-h[Show the options]' \
+    '--help[Show the options]' \
+    '--help-all[Show all options]' \
+    '--help-gapplication[Show the options that GTK adds]' \
+    '*:file:_files' \
+    && return 0

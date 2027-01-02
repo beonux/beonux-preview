@@ -5,8 +5,12 @@ use beonux_look::button::round;
 use beonux_preview_core::search::Found;
 use gtk::prelude::*;
 
+use crate::bar::{EDGES, need, put, two_rows};
 use crate::sheet::Sheet;
 use crate::words::say;
+
+/// The room for what the search says.
+const WORDS: i32 = 144;
 
 /// The field and what it found.
 #[derive(Debug)]
@@ -17,6 +21,8 @@ pub struct Find {
     count: gtk::Label,
     before: gtk::Button,
     next: gtk::Button,
+    /// The second one is for what it found, where the first has no room for it.
+    rows: [gtk::Box; 2],
     sheet: Sheet,
 }
 
@@ -26,6 +32,7 @@ impl Find {
         let words = say("Search in this file");
         let field = gtk::SearchEntry::builder()
             .placeholder_text(&words)
+            .css_classes(["field"])
             .hexpand(true)
             .valign(gtk::Align::Center)
             .build();
@@ -51,7 +58,8 @@ impl Find {
         let count = gtk::Label::builder()
             .accessible_role(gtk::AccessibleRole::Status)
             .build();
-        let row = gtk::Box::builder().css_classes(["bar", "find"]).spacing(5).build();
+        let (both, rows) = two_rows(&["bar", "find"], 5);
+        rows[1].set_halign(gtk::Align::Center);
         let parts: [&gtk::Widget; 5] = [
             field.upcast_ref(),
             count.upcast_ref(),
@@ -59,12 +67,12 @@ impl Find {
             next.upcast_ref(),
             close.upcast_ref(),
         ];
-        parts.into_iter().for_each(|part| row.append(part));
-        let all = gtk::Revealer::builder().child(&row).build();
-        let (on, row) = (sheet.clone(), all.downgrade());
+        parts.into_iter().for_each(|part| rows[0].append(part));
+        let all = gtk::Revealer::builder().child(&both).build();
+        let (on, opened) = (sheet.clone(), all.downgrade());
         field.connect_search_changed(move |field| {
             // GTK tells it a moment after the last key. The row may have been put away since.
-            let open = row.upgrade().is_some_and(|row| row.reveals_child());
+            let open = opened.upgrade().is_some_and(|row| row.reveals_child());
             let words = field.text();
             on.search(if open { &words } else { "" });
         });
@@ -74,8 +82,22 @@ impl Find {
             count,
             before,
             next,
+            rows,
             sheet: sheet.clone(),
         }
+    }
+
+    /// Where the window has no room for it, what was found stands below the field.
+    pub fn fit(&self, width: i32) {
+        let gaps = 4 * self.rows[0].spacing() + EDGES;
+        // The words that it says have different lengths. It stays where it is while they change.
+        let is_low = width < need(&self.field) + WORDS + 3 * need(&self.next) + gaps;
+        self.rows[1].set_visible(is_low);
+        put(
+            &self.count,
+            &self.rows[usize::from(is_low)],
+            (!is_low).then(|| self.field.upcast_ref()),
+        );
     }
 
     /// Show the row, with the last words chosen, so that typing replaces them.

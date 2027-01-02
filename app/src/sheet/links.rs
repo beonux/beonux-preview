@@ -19,7 +19,12 @@ impl Sheet {
         held.copy(&mut bytes);
         let found = link::read(&bytes, own.count.get());
         match found.filter(|&(page, _)| Some(page) == own.letters.get()) {
-            Some(found) => own.links.borrow_mut().push(found),
+            Some(found) => {
+                let mut links = own.links.borrow_mut();
+                // Said again, they take the place of the old ones, or they could fill the memory.
+                links.retain(|(page, _)| *page != found.0);
+                links.push(found);
+            }
             None => self.fail(Trouble::Broken),
         }
     }

@@ -8,6 +8,9 @@
 
 use std::ops::Range;
 
+/// Where a page lies in the column: its left and its upper edge, its width and its height.
+pub type Lies = (u32, u64, u32, u32);
+
 /// Units in an inch. A page is measured in hundredths of a point.
 const INCH: u64 = 7_200;
 /// The longest side of a page: 200 inches, as in the standard of PDF.
@@ -224,7 +227,7 @@ impl Column {
 
     /// Where a page lies: its left and its upper edge, its width and its height.
     #[must_use]
-    pub fn sheet(&self, page: usize) -> Option<(u32, u64, u32, u32)> {
+    pub fn sheet(&self, page: usize) -> Option<Lies> {
         let sheet = self.sheets.get(page)?;
         Some(((self.width - sheet.width) / 2, sheet.top, sheet.width, sheet.height))
     }

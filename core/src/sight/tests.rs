@@ -173,3 +173,10 @@ fn beside_a_page_there_is_nothing_to_press() {
         assert!(sight.under(beside).is_some());
     }
 }
+
+#[test]
+fn without_a_page_nothing_lies_anywhere() {
+    let empty = letters(0);
+    assert_eq!((empty.under([5, 5]), empty.on([5, 5])), (None, None));
+    assert_eq!(letters(1).lies(1, Area::new([0, 0, 9, 9])), None);
+}

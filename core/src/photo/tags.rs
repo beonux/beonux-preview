@@ -19,6 +19,13 @@ pub(super) struct Tags<'a> {
     list: &'a [u8],
 }
 
+/// One tag. Four bytes hold its value, or the place where that stands.
+struct Tag<'a> {
+    kind: u16,
+    count: u32,
+    four: &'a [u8; 4],
+}
+
 impl<'a> Tags<'a> {
     /// The first list.
     pub(super) fn new(bytes: &'a [u8]) -> Option<Self> {
@@ -31,14 +38,14 @@ impl<'a> Tags<'a> {
             whole: bytes,
             list: &[],
         };
-        empty.list_at(empty.long(bytes.get(4..)?)?)
+        let [_, _, _, _, at @ ..] = *bytes.first_chunk::<8>()?;
+        empty.list_at(empty.long(at))
     }
 
     /// Another list of the same file.
     fn list_at(&self, at: u32) -> Option<Self> {
-        let list = self.whole.get(at as usize..)?;
-        let count = usize::from(self.short(list)?);
-        let list = &list[2..];
+        let (count, list) = self.whole.get(at as usize..)?.split_first_chunk()?;
+        let count = usize::from(self.short(*count));
         // A list that is cut off keeps what is there.
         Some(Self {
             list: &list[..list.len().min(count * 12)],
@@ -48,22 +55,29 @@ impl<'a> Tags<'a> {
 
     /// The list that a tag of this one leads to.
     pub(super) fn list(&self, name: u16) -> Option<Self> {
-        self.list_at(self.number(name)?)
+        self.number(name).and_then(|at| self.list_at(at))
     }
 
-    fn tag(&self, name: u16) -> Option<&'a [u8]> {
-        self.list.chunks_exact(12).find(|tag| self.short(tag) == Some(name))
+    fn tag(&self, name: u16) -> Option<Tag<'a>> {
+        let mut tags = self.list.chunks_exact(12).filter_map(<[u8]>::first_chunk::<12>);
+        tags.find_map(|[n0, n1, k0, k1, c0, c1, c2, c3, four @ ..]| {
+            (self.short([*n0, *n1]) == name).then(|| Tag {
+                kind: self.short([*k0, *k1]),
+                count: self.long([*c0, *c1, *c2, *c3]),
+                four,
+            })
+        })
     }
 
     /// The value of a tag of this kind, with so many bytes for each of its parts.
     fn value(&self, name: u16, kind: u16, each: usize) -> Option<&'a [u8]> {
-        let tag = self.tag(name).filter(|tag| self.short(&tag[2..]) == Some(kind))?;
-        let length = (self.long(&tag[4..])? as usize).checked_mul(each)?;
+        let tag = self.tag(name).filter(|tag| tag.kind == kind)?;
+        let length = (tag.count as usize).saturating_mul(each);
         // Four bytes find room in the tag itself.
         if length <= 4 {
-            return tag[8..].get(..length);
+            return tag.four.get(..length);
         }
-        self.whole.get(self.long(&tag[8..])? as usize..)?.get(..length)
+        self.whole.get(self.long(*tag.four) as usize..)?.get(..length)
     }
 
     /// The value of a tag that is a text, without the empty bytes behind it.
@@ -76,10 +90,10 @@ impl<'a> Tags<'a> {
 
     /// The value of a tag that is three fractions, such as degrees, minutes and seconds.
     pub(super) fn three(&self, name: u16) -> Option<[f64; 3]> {
-        let value = self.value(name, 5, 8)?;
+        let value = self.value(name, 5, 8)?.first_chunk::<24>()?;
+        let long = |at: usize| self.long([value[at], value[at + 1], value[at + 2], value[at + 3]]);
         let part = |at: usize| {
-            let above = self.long(value.get(8 * at..)?)?;
-            let below = self.long(value.get(8 * at + 4..)?)?;
+            let (above, below) = (long(8 * at), long(8 * at + 4));
             (below > 0).then(|| f64::from(above) / f64::from(below))
         };
         Some([part(0)?, part(1)?, part(2)?])
@@ -88,28 +102,26 @@ impl<'a> Tags<'a> {
     /// The value of a tag that is one whole number.
     pub(super) fn number(&self, name: u16) -> Option<u32> {
         let tag = self.tag(name)?;
-        match self.short(&tag[2..])? {
-            3 => self.short(&tag[8..]).map(u32::from),
-            4 => self.long(&tag[8..]),
+        match tag.kind {
+            3 => Some(self.short([tag.four[0], tag.four[1]]).into()),
+            4 => Some(self.long(*tag.four)),
             _ => None,
         }
     }
 
-    fn short(&self, bytes: &[u8]) -> Option<u16> {
-        let two = *bytes.first_chunk()?;
-        Some(if self.little {
+    fn short(&self, two: [u8; 2]) -> u16 {
+        if self.little {
             u16::from_le_bytes(two)
         } else {
             u16::from_be_bytes(two)
-        })
+        }
     }
 
-    fn long(&self, bytes: &[u8]) -> Option<u32> {
-        let four = *bytes.first_chunk()?;
-        Some(if self.little {
+    fn long(&self, four: [u8; 4]) -> u32 {
+        if self.little {
             u32::from_le_bytes(four)
         } else {
             u32::from_be_bytes(four)
-        })
+        }
     }
 }

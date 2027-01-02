@@ -15,6 +15,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What is proved about the compiled Rust, checked by Anneal.
+  anneal:
+    name: Anneal (code matches its proofs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked cargo-anneal --version =0.2.0-alpha.19
+      - run: cargo anneal setup
+      - run: make anneal
+
   check:
     name: Lint and test (${{ matrix.system }})
     strategy:
@@ -29,8 +42,8 @@ jobs:
           persist-credentials: false
       - name: Install poppler and GTK
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: make check
       - run: make bench
       - name: Every line is reached by a test
@@ -44,27 +57,69 @@ jobs:
           cargo "+$oldest" test --locked --target-dir "$RUNNER_TEMP/oldest"
 
   # GTK reads our style sheet from version 4.16 on, which the systems above do not have.
-  window:
-    name: The window
-    runs-on: ubuntu-26.04
+  oldest-rust:
+    name: Rust 1.85
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Rust of Debian Stable. The window and the reader need 1.92 for GTK.
+      - run: rustup toolchain install 1.85.1 --profile minimal
+      - run: cargo +1.85.1 test --locked -p beonux-preview-core
+
+  window:
+    name: The window (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install poppler and GTK
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libpoppler-glib-dev libgtk-4-dev libheif1 libheif-plugin-aomdec
       - run: rustup component add llvm-tools
       - run: make window
+      - run: make verify-install
 
   dependencies:
+    name: Licences and advisories
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo install --locked cargo-deny --version =0.20.2
+      - run: cargo install --locked cargo-deny --version =0.22.3
       # A known fault, a withdrawn crate, another licence or another source stops here.
       - run: cargo deny --all-features check
+
+  complexity:
+    name: No function gets harder to read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked rust-code-analysis-cli --version =0.0.25
+      - run: python3 -I scripts/complexity_check.py
+
+  licences:
+    name: Every file names its licence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install reuse==6.3.0
+      - run: pipx inject reuse chardet==7.8.0
+      - run: make licences

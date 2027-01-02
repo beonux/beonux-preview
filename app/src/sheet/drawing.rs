@@ -53,38 +53,59 @@ pub fn draw(
         (f64::from(frame.height) / scale) as f32,
     );
     snapshot.push_clip(&room);
-    let [left, top] = sight.corner().map(|side| side as f64);
+    let place = Place {
+        corner: sight.corner().map(|side| side as f64),
+        scale,
+    };
     for page in column.seen(frame) {
         let Some(paper) = sheet(column, page) else { continue };
-        let on_screen = |[x, y, width, height]: [f64; 4]| {
-            let [x, y, width, height] = [(x + left) / scale, (y + top) / scale, width / scale, height / scale];
-            graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
-        };
         let marks = marks(page);
-        if !marks.is_empty() {
-            snapshot.push_blend(gsk::BlendMode::Multiply);
-        }
-        snapshot.append_color(&gdk::RGBA::WHITE, &on_screen(paper));
-        let same = |shown: &&Shown| shown.part.page == page && shown.look.quarters == sight.look().quarters;
-        for shown in shown.iter().filter(same) {
-            let grown = f64::from(sight.look().dots) / f64::from(shown.look.dots);
-            let part = [shown.part.left, shown.part.top, shown.part.width, shown.part.height];
-            let [x, y, width, height] = part.map(|side| f64::from(side) * grown);
-            snapshot.append_texture(&shown.texture, &on_screen([paper[0] + x, paper[1] + y, width, height]));
-        }
         if marks.is_empty() {
+            draw_page(snapshot, sight, shown, (page, paper), &place);
             continue;
         }
         // The marks colour the paper like a pen does, and black letters stay black.
+        snapshot.push_blend(gsk::BlendMode::Multiply);
+        draw_page(snapshot, sight, shown, (page, paper), &place);
         snapshot.pop();
         for (area, colour) in marks {
-            let lies = sight.lies(page, area).unwrap_or_default().map(|side| side as f64);
-            let [x, y, right, below] = lies;
-            snapshot.append_color(&colour, &on_screen([x, y, right - x, below - y]));
+            let [x, y, right, below] = sight.lies(page, area).unwrap_or_default().map(|side| side as f64);
+            snapshot.append_color(&colour, &place.on_screen([x, y, right - x, below - y]));
         }
         snapshot.pop();
     }
     snapshot.pop();
+}
+
+/// Where the column stands in the window, in points of the screen, and how many of them GTK counts as one.
+struct Place {
+    corner: [f64; 2],
+    scale: f64,
+}
+
+impl Place {
+    fn on_screen(&self, [x, y, width, height]: [f64; 4]) -> graphene::Rect {
+        let [left, top] = self.corner;
+        let [x, y, width, height] = [x + left, y + top, width, height].map(|side| (side / self.scale) as f32);
+        graphene::Rect::new(x, y, width, height)
+    }
+}
+
+/// White paper, and the finished parts of its page.
+fn draw_page(
+    snapshot: &gtk::Snapshot,
+    sight: &Sight,
+    shown: &[Shown],
+    (page, paper): (usize, [f64; 4]),
+    place: &Place,
+) {
+    snapshot.append_color(&gdk::RGBA::WHITE, &place.on_screen(paper));
+    let same = |shown: &&Shown| shown.part.page == page && shown.look.quarters == sight.look().quarters;
+    for Shown { look, part, texture } in shown.iter().filter(same) {
+        let grown = f64::from(sight.look().dots) / f64::from(look.dots);
+        let [x, y, width, height] = [part.left, part.top, part.width, part.height].map(|side| f64::from(side) * grown);
+        snapshot.append_texture(texture, &place.on_screen([paper[0] + x, paper[1] + y, width, height]));
+    }
 }
 
 fn sheet(column: &Column, page: usize) -> Option<[f64; 4]> {

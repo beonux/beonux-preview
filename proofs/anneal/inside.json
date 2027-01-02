@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "compilation": {"source_root": "../../core/src", "crate_root": "inside.rs", "crate_name": "inside", "edition": "2021", "source_files": ["inside.rs"]},
+  "scope": {"kind": "selected_unit", "roots": ["between"]},
+  "proof": {"source_root": "inside", "sources": [
+    {"module": "Spec", "path": "Spec.lean", "role": "specification"},
+    {"module": "Proof", "path": "Proof.lean", "role": "proof"}]}
+}
