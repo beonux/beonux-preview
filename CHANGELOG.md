@@ -10,6 +10,7 @@
 
 ### Changes
 
+- The user guide and the manual pages are there in French too. F1 opens the guide in the language of the person.
 - The menu behind the b ends like that of every Beonux app: the built-in user guide (F1), "About Preview", and "Quit Preview" (Ctrl Q), all shared from `beonux-common`.
 - `make anneal` verifies the compiled Rust MIR of link coordinate bounds (`between`) and page-index bounds (`fits_page`) against their Lean 4 specifications.
 - The menu behind the b has a last line, "About Preview", with the version, the licence and the website.

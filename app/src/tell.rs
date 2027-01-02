@@ -5,14 +5,16 @@ use beonux_look::about::{self, About};
 use beonux_look::guide;
 use gtk::prelude::*;
 
-use crate::words::say;
+use crate::words::{is_french, say};
 
-/// The manual, which is a part of the program.
+/// The manual in both languages, which is a part of the program.
 const MANUAL: &str = include_str!("USER-MANUAL.md");
+const FRENCH: &str = include_str!("USER-MANUAL.fr.md");
 
 /// Open the user guide over the window of the app.
 pub fn guide(over: &impl IsA<gtk::Window>) -> gtk::Window {
-    guide::open(over, &say("Preview User Guide"), MANUAL)
+    let text = if is_french() { FRENCH } else { MANUAL };
+    guide::open(over, &say("Preview User Guide"), text)
 }
 
 /// Open it over the window of the app.

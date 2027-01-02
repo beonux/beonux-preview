@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# beonux-preview: user manual
+# Preview: user manual
 
 Preview shows a picture or a PDF. It never changes the file, and it sends nothing to the internet.
 

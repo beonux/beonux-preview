@@ -11,9 +11,11 @@ WANTED = {
     "usr/share/applications/org.beonux.Preview.desktop",
     "usr/share/bash-completion/completions/beonux-preview",
     "usr/share/doc/beonux-preview/USER-MANUAL.md",
+    "usr/share/doc/beonux-preview/USER-MANUAL.fr.md",
     "usr/share/fish/vendor_completions.d/beonux-preview.fish",
     "usr/share/licenses/beonux-preview/GPL-3.0-or-later.txt",
     "usr/share/man/man1/beonux-preview.1",
+    "usr/share/man/fr/man1/beonux-preview.1",
     "usr/share/zsh/site-functions/_beonux-preview",
 }
 

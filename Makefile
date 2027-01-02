@@ -12,7 +12,9 @@ install: app
 	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
 	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 	@install -Dm0644 man/beonux-preview.1 "$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
+	@install -Dm0644 -t "$(DESTDIR)$(PREFIX)/share/man/fr/man1" man/fr/beonux-preview.1
 	@install -Dm0644 docs/USER-MANUAL.md "$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.md"
+	@install -Dm0644 docs/USER-MANUAL.fr.md "$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.fr.md"
 	@install -Dm0644 -t "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" LICENSES/GPL-3.0-or-later.txt
 	@install -Dm0644 completions/beonux-preview.bash "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview"
 	@install -Dm0644 completions/beonux-preview.fish "$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish"
@@ -23,7 +25,9 @@ uninstall:
 		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
 		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop" \
 		"$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1" \
+		"$(DESTDIR)$(PREFIX)/share/man/fr/man1/beonux-preview.1" \
 		"$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.md" \
+		"$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.fr.md" \
 		"$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview" \
 		"$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish" \
 		"$(DESTDIR)$(PREFIX)/share/zsh/site-functions/_beonux-preview"
@@ -38,6 +42,7 @@ verify-install:
 	@$(MAKE) --no-print-directory install DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr
 	@python3 -I scripts/check_install.py target/stage
 	@python3 -I scripts/check_manual.py man/beonux-preview.1 target/stage/usr/bin/beonux-preview --help-all
+	@python3 -I scripts/check_manual.py man/fr/beonux-preview.1 target/stage/usr/bin/beonux-preview --help-all
 	@python3 -I scripts/check_completions.py target/stage/usr/bin/beonux-preview
 	@touch target/stage/usr/share/licenses/beonux-preview/of-somebody-else
 	@$(MAKE) --no-print-directory uninstall DESTDIR="$(CURDIR)/target/stage" PREFIX=/usr

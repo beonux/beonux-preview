@@ -252,7 +252,7 @@ Report vulnerabilities according to [`SECURITY.md`](SECURITY.md).
 - [Threat model](docs/THREAT_MODEL.md): what it protects against, and what not
 - [Dependencies](docs/DEPENDENCIES.md): what comes from elsewhere, and why
 - [Check who signed it](docs/VERIFYING.md): commits, tags and files
-- [User manual](docs/USER-MANUAL.md): everything that the app does, and its keys. Also [in the Beonux handbook](https://docs.beonux.com/manuals/preview/) from release 0.0.1 on
+- [User manual](docs/USER-MANUAL.md), also [in French](docs/USER-MANUAL.fr.md): everything that the app does, and its keys. Also [in the Beonux handbook](https://docs.beonux.com/manuals/preview/) from release 0.0.1 on
 - [Coming from another app](docs/COMPARISON.md): how to change, and what is different
 - [Decisions](docs/adr/README.md): what was decided, and why
 - [Packaging](docs/packaging.md): for the maintainers of a distribution

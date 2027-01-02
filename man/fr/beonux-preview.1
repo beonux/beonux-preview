@@ -1,0 +1,53 @@
+.\" SPDX-FileCopyrightText: 2026 Sebastien Rousseau and Beonux contributors
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH BEONUX-PREVIEW 1 2027-01-02 "beonux-preview 0.0.1" "Commandes utilisateur"
+.SH NOM
+beonux-preview \- regarder des images et des fichiers PDF
+.SH SYNOPSIS
+.B beonux-preview
+.RI [ OPTION ]
+.RI [ FICHIER ...]
+.SH DESCRIPTION
+Aperçu ouvre une fenêtre pour chaque
+.IR FICHIER :
+une image PNG, JPEG, TIFF, HEIC ou AVIF, ou un PDF.
+Sans fichier, il ouvre une fenêtre avec un bouton pour en choisir un.
+Il ne modifie jamais un fichier et n’envoie rien sur Internet.
+.PP
+Un processus à part lit le fichier.
+Il renonce aux fichiers de la personne, au réseau et aux autres programmes avant de lire le premier octet.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Affiche les options.
+.TP
+.B \-\-help\-all
+Affiche toutes les options.
+.TP
+.B \-\-help\-gapplication
+Affiche les options ajoutées par GTK.
+.TP
+.B \-\-gapplication\-service
+Attend sans fenêtre.
+Cette option sert au bus de session.
+.SH TOUCHES
+Ctrl et O ouvre un fichier, Ctrl et F cherche, Ctrl avec plus et moins agrandit et réduit.
+Ctrl et R tourne la page, Ctrl et I montre ce que le fichier dit de lui-même, Ctrl et P imprime, F1 ouvre le guide, Ctrl et W ferme la fenêtre, et Ctrl et Q quitte Aperçu.
+.SH FICHIERS
+.TP
+.I /usr/libexec/beonux-preview-reader
+Le processus qui lit le fichier.
+.PP
+Rien n’est gardé\~: il n’y a ni réglages ni liste de fichiers.
+.SH ENVIRONNEMENT
+.TP
+.BR LC_ALL ", " LC_MESSAGES ", " LANG
+La première de ces variables qui est définie choisit l’anglais ou le français.
+.SH CODE DE RETOUR
+0 après la fermeture de la dernière fenêtre, 1 quand une option est inconnue.
+.SH NOTES
+Il faut Linux 6.2 ou plus récent.
+.SH SIGNALER UN DÉFAUT
+https://github.com/beonux/beonux-preview/issues
+.SH VOIR AUSSI
+Le guide\~: https://github.com/beonux/beonux-preview/blob/main/docs/USER-MANUAL.fr.md

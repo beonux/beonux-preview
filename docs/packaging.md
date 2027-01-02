@@ -36,7 +36,9 @@ make install DESTDIR="$PWD/package" PREFIX=/usr
 | `PREFIX/libexec/beonux-preview-reader` | the program that opens a file, locked in |
 | `PREFIX/share/applications/org.beonux.Preview.desktop` | the entry for the launcher |
 | `PREFIX/share/man/man1/beonux-preview.1` | the manual page |
+| `PREFIX/share/man/fr/man1/beonux-preview.1` | the manual page in French |
 | `PREFIX/share/doc/beonux-preview/USER-MANUAL.md` | the offline user guide opened by F1 |
+| `PREFIX/share/doc/beonux-preview/USER-MANUAL.fr.md` | the user manual in French |
 | `PREFIX/share/bash-completion/completions/`, `PREFIX/share/fish/vendor_completions.d/`, `PREFIX/share/zsh/site-functions/` | what each shell offers on Tab |
 | `PREFIX/share/licenses/beonux-preview/` | the licences. The recipes add `crates.txt`, with the licence text of every crate inside the program, as most of them ask |
 

@@ -8,10 +8,16 @@ use beonux_texts::Language;
 
 const FRENCH: &str = include_str!("../languages/fr.txt");
 
+static LANGUAGE: LazyLock<Language> = LazyLock::new(|| Language::chosen(FRENCH));
+
 /// A text of the app in the language of the person.
 pub fn say(text: &str) -> String {
-    static LANGUAGE: LazyLock<Language> = LazyLock::new(|| Language::chosen(FRENCH));
     LANGUAGE.say(text)
+}
+
+/// Whether the person reads French.
+pub fn is_french() -> bool {
+    LANGUAGE.is_other()
 }
 
 /// Why a file is not shown, for a person.
