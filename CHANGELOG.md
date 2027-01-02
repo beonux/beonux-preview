@@ -10,6 +10,8 @@
 
 ### Changes
 
+- The menu behind the b now follows the universal Beonux pattern with hairline dividers, `Preview User Guide` (`F1`, opening the offline manual in `beonux-text-editor`), `About Preview`, and `Quit Preview` (`Ctrl Q`).
+- `make anneal` verifies the compiled Rust MIR of link coordinate bounds (`between`) and page-index bounds (`fits_page`) against their Lean 4 specifications.
 - The menu behind the b has a last line, "About Preview", with the version, the licence and the website.
 - In English a size is written as 80%, without a space. In French the space stays.
 - The Beonux symbol with its menu is there before a file is open too, and when one cannot be shown.

@@ -9,6 +9,7 @@ mod bar;
 mod book;
 mod card;
 mod find;
+mod guide;
 mod paper;
 pub mod sheet;
 mod start;
@@ -32,6 +33,15 @@ pub fn app() -> gtk::Application {
         for (action, keys) in window::KEYS {
             app.set_accels_for_action(action, keys);
         }
+        let quit = gio::SimpleAction::new("quit", None);
+        let application = app.clone();
+        quit.connect_activate(move |_, _| {
+            for window in application.windows() {
+                window.close();
+            }
+            application.quit();
+        });
+        app.add_action(&quit);
     });
     app.connect_activate(|app| window::Window::present(app, None));
     app.connect_open(|app, files, _| {

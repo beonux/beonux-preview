@@ -7,6 +7,8 @@
 
 pub mod ask;
 pub mod info;
+pub mod inside;
+pub mod limit;
 pub mod link;
 pub mod photo;
 pub mod search;

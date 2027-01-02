@@ -90,6 +90,37 @@ pub fn tell(app: &gtk::Application) {
     seen.close(app);
 }
 
+/// The Beonux menu opens actions, the user guide, and quits the app.
+pub fn menu(app: &gtk::Application) {
+    let seen = Seen::open(app, "menu.pdf", &pdf(1));
+    let turns = |button: &gtk::Button| button.tooltip_text().is_some_and(|name| name == "Turn to the right");
+    until("the page is there", || seen.parts::<gtk::Button>().iter().any(turns));
+    let actions = [
+        "win.open",
+        "win.print",
+        "win.about",
+        "win.guide",
+        "win.tell",
+        "app.quit",
+    ];
+    let (bee, rows) = open_menu(&seen, &actions);
+    rows[2].emit_clicked();
+    until("the panel about the file", || seen.says("Print…"));
+    assert!(!bee.is_active(), "the menu is closed again");
+    let (bee, rows) = open_menu(&seen, &actions);
+    rows[3].emit_clicked();
+    assert!(!bee.is_active(), "the menu closes after choosing the user guide");
+    seen.close(app);
+    let quit_app = beonux_preview::app();
+    quit_app.set_application_id(None);
+    quit_app.set_flags(quit_app.flags() | gio::ApplicationFlags::NON_UNIQUE);
+    quit_app.register(gio::Cancellable::NONE).unwrap();
+    quit_app.activate();
+    assert_eq!(quit_app.windows().len(), 1);
+    gio::prelude::ActionGroupExt::activate_action(&quit_app, "quit", None);
+    until("quit closes the window", || quit_app.windows().is_empty());
+}
+
 pub fn about(app: &gtk::Application) {
     let seen = open(app);
     assert!(!seen.says("Title"));

@@ -68,7 +68,7 @@ mod linux {
             ("the program itself starts", program),
             ("a package brings a reader that is found", states::installed),
             ("the panel says what is known about the file", whole::about),
-            ("the Beonux symbol opens the menu of the file", menu),
+            ("the Beonux symbol opens the menu of the file", whole::menu),
             ("its last line tells about the app", whole::tell),
             ("a photo says its day and its place", whole::photo),
             ("a link shows where it leads before it opens", whole::links),
@@ -222,24 +222,15 @@ mod linux {
         }
     }
 
-    fn menu(app: &gtk::Application) {
-        let seen = Seen::open(app, "menu.pdf", &pdf(1));
-        let turns = |button: &gtk::Button| button.tooltip_text().is_some_and(|name| name == "Turn to the right");
-        until("the page is there", || seen.parts::<gtk::Button>().iter().any(turns));
-        let (bee, rows) = whole::open_menu(&seen, &["win.open", "win.print", "win.about", "win.tell"]);
-        rows[2].emit_clicked();
-        until("the panel about the file", || seen.says("Print…"));
-        assert!(!bee.is_active(), "the menu is closed again");
-        seen.close(app);
-    }
-
     fn without_a_file(app: &gtk::Application) {
         app.activate();
         let seen = Seen(app.windows().remove(0));
         seen.wait_for("Open a picture or a PDF");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "forward", None);
         until("the window has its size", || seen.0.width() > 0);
-        whole::open_menu(&seen, &["win.open", "win.tell"]).0.popdown();
+        whole::open_menu(&seen, &["win.open", "win.guide", "win.tell", "app.quit"])
+            .0
+            .popdown();
         seen.press("Open…");
         until("the window to choose a file", || {
             gtk::Window::list_toplevels().len() > 1

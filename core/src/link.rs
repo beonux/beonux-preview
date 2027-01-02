@@ -46,7 +46,7 @@ impl Link {
     /// A link to a page of the file, if it has that page.
     #[must_use]
     pub fn within(area: Area, page: usize, count: usize) -> Option<Self> {
-        (page < count.min(PAGES)).then_some(Self {
+        crate::limit::fits_page(page, count, PAGES).then_some(Self {
             area,
             to: To::Page(page),
         })
@@ -105,7 +105,8 @@ pub fn at(links: &[Link], [across, down]: [u32; 2]) -> Option<&Link> {
             right,
             bottom,
         } = link.area;
-        (left..=right).contains(&across) && (top..=bottom).contains(&down)
+        crate::inside::between(u64::from(across), u64::from(left), u64::from(right))
+            && crate::inside::between(u64::from(down), u64::from(top), u64::from(bottom))
     };
     links.iter().rev().find(inside)
 }

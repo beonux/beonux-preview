@@ -1,4 +1,4 @@
-.PHONY: licences check window test bench fuzz coverage lean app install uninstall complexity dependencies quick verify-install
+.PHONY: licences check window test bench fuzz coverage lean anneal app install uninstall complexity dependencies quick verify-install
 
 DESTDIR ?=
 PREFIX ?= /usr
@@ -12,6 +12,7 @@ install: app
 	@install -Dm0755 target/release/beonux-preview-reader "$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader"
 	@install -Dm0644 share/org.beonux.Preview.desktop "$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop"
 	@install -Dm0644 man/beonux-preview.1 "$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1"
+	@install -Dm0644 docs/USER-MANUAL.md "$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.md"
 	@install -Dm0644 -t "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" LICENSES/GPL-3.0-or-later.txt
 	@install -Dm0644 completions/beonux-preview.bash "$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview"
 	@install -Dm0644 completions/beonux-preview.fish "$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish"
@@ -22,12 +23,14 @@ uninstall:
 		"$(DESTDIR)$(PREFIX)/libexec/beonux-preview-reader" \
 		"$(DESTDIR)$(PREFIX)/share/applications/org.beonux.Preview.desktop" \
 		"$(DESTDIR)$(PREFIX)/share/man/man1/beonux-preview.1" \
+		"$(DESTDIR)$(PREFIX)/share/doc/beonux-preview/USER-MANUAL.md" \
 		"$(DESTDIR)$(PREFIX)/share/bash-completion/completions/beonux-preview" \
 		"$(DESTDIR)$(PREFIX)/share/fish/vendor_completions.d/beonux-preview.fish" \
 		"$(DESTDIR)$(PREFIX)/share/zsh/site-functions/_beonux-preview"
 	@rm -f "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview/GPL-3.0-or-later.txt"
 	@# A folder goes only when it is empty: what somebody else put there stays.
 	@rmdir "$(DESTDIR)$(PREFIX)/share/licenses/beonux-preview" 2>/dev/null || true
+	@rmdir "$(DESTDIR)$(PREFIX)/share/doc/beonux-preview" 2>/dev/null || true
 
 # What is installed, the manual page against the help of the program, and that nothing is left behind.
 verify-install:
@@ -97,6 +100,11 @@ coverage:
 lean:
 	@! grep -rnwE 'sorry|admit|axiom|native_decide' proofs --include='*.lean' --exclude-dir=.lake
 	@PATH="$$HOME/.elan/bin:$$PATH" bash -c 'cd proofs && lake build'
+
+# What is proved about the compiled Rust, checked by Anneal.
+anneal:
+	@cargo anneal verify --request proofs/anneal/inside.json
+	@cargo anneal verify --request proofs/anneal/limit.json
 
 # It needs rust-code-analysis-cli 0.0.25.
 complexity:

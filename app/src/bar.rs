@@ -2,10 +2,11 @@
 //! The bar above the pages.
 
 use beonux_look::button::{round, toggle};
-use beonux_look::menu::{self, Line};
+use beonux_look::menu::Line;
 use beonux_preview_core::sight::Zoom;
 use gtk::prelude::*;
 
+use crate::guide::{self, MenuFooter};
 use crate::sheet::Sheet;
 use crate::words::say;
 
@@ -168,10 +169,10 @@ pub fn without_pages() -> gtk::Box {
     bar
 }
 
-/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open, and the window on the app.
+/// What a person does with the whole file, behind the Beonux symbol. Without pages there is only one to open, then the guide, about and quit.
 fn menu(has_pages: bool) -> gtk::MenuButton {
     let (open, print, about) = (say("Open…"), say("Print…"), say("About this file"));
-    let tell = say("About Preview");
+    let (guide_label, tell, quit) = (say("Preview User Guide"), say("About Preview"), say("Quit Preview"));
     let line = |symbol, name, keys, action| Line {
         symbol,
         name,
@@ -184,8 +185,13 @@ fn menu(has_pages: bool) -> gtk::MenuButton {
     ];
     let mut lines = vec![line("document-open-symbolic", &open, "Ctrl O", "win.open")];
     lines.extend(of_the_file.iter().filter(|_| has_pages));
-    lines.push(line("help-about-symbolic", &tell, "", "win.tell"));
-    menu::of(&say("App menu"), &lines)
+    let footer = MenuFooter {
+        guide_label: &guide_label,
+        about_label: &tell,
+        about_action: "win.tell",
+        quit_label: &quit,
+    };
+    guide::build_menu(&say("App menu"), &lines, &footer)
 }
 
 fn group(parts: &[&gtk::Widget]) -> gtk::Box {

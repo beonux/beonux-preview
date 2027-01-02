@@ -68,7 +68,9 @@ The same panel has Print, and Open with another app.
 | Ctrl+I | About this file |
 | Ctrl+P | Print |
 | Escape | Put away what lies over the pages |
-| Ctrl+W, Ctrl+Q | Close the window |
+| F1 | Open the Preview User Guide |
+| Ctrl+W | Close the window |
+| Ctrl+Q | Quit Preview |
 
 ## When a file is not shown
 

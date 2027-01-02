@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "compilation": {"source_root": "../../core/src", "crate_root": "limit.rs", "crate_name": "limit", "edition": "2021", "source_files": ["limit.rs"]},
+  "scope": {"kind": "selected_unit", "roots": ["fits_page"]},
+  "proof": {"source_root": "limit", "sources": [
+    {"module": "Spec", "path": "Spec.lean", "role": "specification"},
+    {"module": "Proof", "path": "Proof.lean", "role": "proof"}]}
+}

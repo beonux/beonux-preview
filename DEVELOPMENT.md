@@ -10,6 +10,7 @@
 | `make coverage` | Names each line that no test reaches, and in `core` each region | the llvm-tools of Rust |
 | `make fuzz` | Sends random bytes to the head of a picture, its tags, and what window and reader say | cargo-fuzz, nightly Rust |
 | `make lean` | Checks the proofs about where pages lie | the Lean toolchain in `proofs/lean-toolchain` |
+| `make anneal` | Checks that the compiled Rust for coordinate and page-limit bounds matches its Lean specs | `cargo-anneal` |
 | `make install DESTDIR=...` | Builds the app and puts it into a system tree | as `make window` |
 
 `core` needs Rust 1.85 or later, the window and the reader 1.92. On a Mac, `cargo test -p beonux-preview-core` runs the tests that need no Linux.

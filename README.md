@@ -196,7 +196,9 @@ There are no settings. The app follows the desktop between light and dark, and b
 | Ctrl and R | Rotate |
 | Ctrl and I | Show what the file says about itself |
 | Ctrl and P | Print |
+| F1 | Open the Preview User Guide |
 | Ctrl and W | Close the window |
+| Ctrl and Q | Quit Preview |
 
 ---
 
@@ -227,6 +229,8 @@ Preview is an app, so there is no code to copy. Its tests make their own files a
 - A part is never larger than the window, however large the page is.
 - Pages never touch each other.
 - A place that is kept never lies outside its page.
+
+`make anneal` checks the compiled Rust MIR of [`between`](core/src/inside.rs) and [`fits_page`](core/src/limit.rs) directly against their specifications in [`proofs/anneal/`](proofs/anneal/).
 
 ---
 

@@ -22,7 +22,7 @@ use crate::words::{reason, say};
 mod whole;
 
 /// The keys of each action.
-pub const KEYS: [(&str, &[&str]); 15] = [
+pub const KEYS: [(&str, &[&str]); 17] = [
     ("win.open", &["<Control>o"]),
     ("win.larger", &["<Control>plus", "<Control>equal", "<Control>KP_Add"]),
     ("win.smaller", &["<Control>minus", "<Control>KP_Subtract"]),
@@ -37,7 +37,9 @@ pub const KEYS: [(&str, &[&str]); 15] = [
     ("win.print", &["<Control>p"]),
     ("win.next-link", &["<Control>l"]),
     ("win.away", &["Escape"]),
-    ("window.close", &["<Control>w", "<Control>q"]),
+    ("win.guide", &["F1"]),
+    ("window.close", &["<Control>w"]),
+    ("app.quit", &["<Control>q"]),
 ];
 
 /// The width and the height at first: the golden ratio.
@@ -58,7 +60,7 @@ pub const KINDS: [&str; 7] = [
 type Action = (&'static str, fn(&Rc<Window>));
 
 /// What each action does.
-const ACTIONS: [Action; 18] = [
+const ACTIONS: [Action; 19] = [
     ("open", Window::choose),
     ("larger", |this| this.sheet.step(true, None)),
     ("smaller", |this| this.sheet.step(false, None)),
@@ -73,6 +75,7 @@ const ACTIONS: [Action; 18] = [
     ("copy", |this| this.copy()),
     ("choose-all", |this| this.sheet.pick_all()),
     ("about", |this| this.bar.about.set_active(!this.bar.about.is_active())),
+    ("guide", |_| crate::guide::open("beonux-preview")),
     ("tell", |this| {
         crate::tell::open(&this.window);
     }),
