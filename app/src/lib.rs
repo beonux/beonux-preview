@@ -9,7 +9,6 @@ mod bar;
 mod book;
 mod card;
 mod find;
-mod guide;
 mod paper;
 pub mod sheet;
 mod start;

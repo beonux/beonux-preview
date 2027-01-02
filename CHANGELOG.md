@@ -10,7 +10,7 @@
 
 ### Changes
 
-- The menu behind the b now follows the universal Beonux pattern with hairline dividers, `Preview User Guide` (`F1`, opening the offline manual in `beonux-text-editor`), `About Preview`, and `Quit Preview` (`Ctrl Q`).
+- The menu behind the b ends like that of every Beonux app: the built-in user guide (F1), "About Preview", and "Quit Preview" (Ctrl Q), all shared from `beonux-common`.
 - `make anneal` verifies the compiled Rust MIR of link coordinate bounds (`between`) and page-index bounds (`fits_page`) against their Lean 4 specifications.
 - The menu behind the b has a last line, "About Preview", with the version, the licence and the website.
 - In English a size is written as 80%, without a space. In French the space stays.
@@ -21,7 +21,7 @@
   English and French: long words on a button take two lines.
 - The window comes after a second where the portal of the desktop does not answer. It did not come at all there.
 - The bar fits at half and at a quarter of a small screen, in English and French. The buttons at its end were cut off there. The
-  pages and the sizes stand in a second row, and in a very narrow window below each other. What a search found does the same.
+  pages and the sizes stand in a second row, and in a narrow window below each other. What a search found does the same.
 - Quiet text by night and the accent by day are a shade clearer, so words reach 7 to 1 under the pointer too.
 - `make uninstall` takes away each file by its name, and a folder only when it is empty.
 - The question about a link is a heading for a screen reader.

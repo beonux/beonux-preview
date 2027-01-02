@@ -11,4 +11,3 @@ button.copy { margin: 21px; min-width: 89px; }
 .about { min-width: 233px; }
 .address { color: var(--bx-quiet); }
 .card button { min-width: 89px; }
-.menu-sep { min-height: 1px; margin: 4px 8px; background: var(--bx-rim); }

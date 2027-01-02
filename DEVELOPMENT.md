@@ -17,7 +17,7 @@
 
 ## Why 100 percent
 
-The reader opens files that strangers made. So `make coverage` wants every line, and in `core` every region too, and not a number below that. With 95 percent, each change would need somebody to decide which lines may stay out, and those are the ones for a broken file or a full disk.
+The reader opens files that strangers made. So `make coverage` wants every line, and in `core` every region too, and not a number below that. With 95 percent, each change would need somebody to decide which lines may stay out. Those are often the lines for a broken file or a full disk.
 
 A line that no test can reach is written in another way or taken out. The number says only that each line ran. Whether the answer was right is for the tests themselves, the fuzzer and the proofs.
 

@@ -120,6 +120,7 @@ Start with the [Beonux website](https://beonux.com/) for a tour of the desktop, 
 | [beonux-music](https://github.com/beonux/beonux-music) | Audio Player. In preparation. | Apps |
 | [beonux-terminal](https://github.com/beonux/beonux-terminal) | Terminal, for people who type commands. In preparation. | Apps |
 | [beonux-calculator](https://github.com/beonux/beonux-calculator) | Calculator, with exact fractions, units and a list of sums. In preparation. | Apps |
+| [beonux-app-store](https://github.com/beonux/beonux-app-store) | Apps: find and get what does a task. In preparation. | Apps |
 | [beonux-calendar](https://github.com/beonux/beonux-calendar) | Calendar, kept in one file on the computer. In preparation. | Apps |
 | [beonux-clock](https://github.com/beonux/beonux-clock) | Clock: world times, alarms, a stopwatch and timers. In preparation. | Apps |
 | [beonux-qr](https://github.com/beonux/beonux-qr) | QR codes, as a Rust library. | System |
@@ -221,7 +222,9 @@ Preview is an app, so there is no code to copy. Its tests make their own files a
 
 [DEVELOPMENT.md](DEVELOPMENT.md) lists each command and what it needs. [The design](docs/DESIGN.md) lists the steps.
 
-`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too. `make window` uses the app as a person would, on a screen that nobody sees, also with a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other.
+`make check` runs the lint and the tests. It needs Linux, `libpoppler-glib-dev`, `libgtk-4-dev` and `libheif1` with its decoder for AVIF. `reader/tests/reader.rs` opens PDF files made in the test, turned, cut and changed ones too.
+
+`make window` uses the app as a person would, on a screen that nobody sees. It also runs against a reader that a hostile file has taken over. It needs GTK 4.16 or later and xvfb. Both this and `make coverage` name each line that no test reaches, and `make bench` fails when a limit is passed. `make fuzz` sends random bytes to the head of a picture, to its tags, and to what window and reader say to each other.
 
 `make lean` checks [proofs](proofs/PreviewProofs/View.lean) about a model of the pages, written by hand from the code:
 

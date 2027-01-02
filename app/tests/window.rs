@@ -228,7 +228,7 @@ mod linux {
         seen.wait_for("Open a picture or a PDF");
         gio::prelude::ActionGroupExt::activate_action(&action_group(&seen), "forward", None);
         until("the window has its size", || seen.0.width() > 0);
-        whole::open_menu(&seen, &["win.open", "win.guide", "win.tell", "app.quit"])
+        whole::open_menu(&seen, &["win.open", "win.guide", "win.about", "app.quit"])
             .0
             .popdown();
         seen.press("Open…");

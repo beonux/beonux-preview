@@ -82,6 +82,6 @@ The same panel has Print, and Open with another app.
 
 - **A HEIC or AVIF photo stays closed.** The library libheif is missing, or its decoder for this kind.
 - **No file opens at all.** Linux is older than 6.2. Preview needs its lock and does not work without it.
-- **A very large picture stays closed.** The limit is 100 million points.
+- **A picture over the limit stays closed.** The limit is 100 million points.
 
 Preview keeps nothing. It has no settings and no list of the files that you opened.

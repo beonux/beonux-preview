@@ -33,7 +33,7 @@ pub const KEYS: [(&str, &[&str]); 17] = [
     ("win.search", &["<Control>f"]),
     ("win.copy", &["<Control>c"]),
     ("win.choose-all", &["<Control>a"]),
-    ("win.about", &["<Control>i"]),
+    ("win.info", &["<Control>i"]),
     ("win.print", &["<Control>p"]),
     ("win.next-link", &["<Control>l"]),
     ("win.away", &["Escape"]),
@@ -74,9 +74,11 @@ const ACTIONS: [Action; 19] = [
     ("end-search", |this| this.find.close()),
     ("copy", |this| this.copy()),
     ("choose-all", |this| this.sheet.pick_all()),
-    ("about", |this| this.bar.about.set_active(!this.bar.about.is_active())),
-    ("guide", |_| crate::guide::open("beonux-preview")),
-    ("tell", |this| {
+    ("info", |this| this.bar.about.set_active(!this.bar.about.is_active())),
+    ("guide", |this| {
+        crate::tell::guide(&this.window);
+    }),
+    ("about", |this| {
         crate::tell::open(&this.window);
     }),
     ("print", |this| this.print()),

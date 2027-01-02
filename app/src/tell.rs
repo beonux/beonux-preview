@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The window on Preview itself, behind the last line of its menu.
+//! The windows behind the last lines of the menu: the guide, and the one on Preview itself.
 
 use beonux_look::about::{self, About};
+use beonux_look::guide;
 use gtk::prelude::*;
 
 use crate::words::say;
+
+/// The manual, which is a part of the program.
+const MANUAL: &str = include_str!("USER-MANUAL.md");
+
+/// Open the user guide over the window of the app.
+pub fn guide(over: &impl IsA<gtk::Window>) -> gtk::Window {
+    guide::open(over, &say("Preview User Guide"), MANUAL)
+}
 
 /// Open it over the window of the app.
 pub fn open(over: &impl IsA<gtk::Window>) -> gtk::Window {

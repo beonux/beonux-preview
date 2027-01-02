@@ -80,7 +80,7 @@ fn room_for_a_finger(seen: &Seen, names: &[&str]) {
 /// The window on the app itself, over that of the file.
 pub fn tell(app: &gtk::Application) {
     let seen = open(app);
-    act(&seen, "tell");
+    act(&seen, "about");
     let windows = gtk::Window::list_toplevels().into_iter();
     let mut windows = windows.filter_map(|window| window.downcast::<gtk::Window>().ok());
     let window = windows.find(|window| window.is_modal() && window.is_visible()).unwrap();
@@ -98,9 +98,9 @@ pub fn menu(app: &gtk::Application) {
     let actions = [
         "win.open",
         "win.print",
-        "win.about",
+        "win.info",
         "win.guide",
-        "win.tell",
+        "win.about",
         "app.quit",
     ];
     let (bee, rows) = open_menu(&seen, &actions);
@@ -110,6 +110,13 @@ pub fn menu(app: &gtk::Application) {
     let (bee, rows) = open_menu(&seen, &actions);
     rows[3].emit_clicked();
     assert!(!bee.is_active(), "the menu closes after choosing the user guide");
+    let windows = gtk::Window::list_toplevels().into_iter();
+    let mut windows = windows.filter_map(|window| window.downcast::<gtk::Window>().ok());
+    let guide = windows
+        .find(|window| window.title().as_deref() == Some("Preview User Guide") && window.is_visible())
+        .unwrap();
+    guide.close();
+    assert!(!guide.is_visible());
     seen.close(app);
     let quit_app = beonux_preview::app();
     quit_app.set_application_id(None);
@@ -145,11 +152,11 @@ pub fn about(app: &gtk::Application) {
     room_for_a_finger(&seen, &["Print…", "Open with another app…"]);
     act(&seen, "away");
     assert!(!seen.says("Title"));
-    act(&seen, "about");
+    act(&seen, "info");
     assert!(seen.says("Title"));
     // Nothing in this test can open it, or a window asks. Neither may stop the app.
     seen.press("Open with another app…");
-    act(&seen, "about");
+    act(&seen, "info");
     // With nothing else to put away, Escape ends the search.
     act(&seen, "search");
     act(&seen, "away");
@@ -161,7 +168,7 @@ pub fn photo(app: &gtk::Application) {
     let photo = include_bytes!("../../../reader/tests/files/place.jpg");
     let seen = Seen::open(app, "Place.jpg", photo);
     seen.wait_for("100%");
-    act(&seen, "about");
+    act(&seen, "info");
     for said in ["Camera", "Beonux Test camera", "Taken on", "48.85820° N, 2.29450° W"] {
         assert!(seen.says(said), "{said}");
     }

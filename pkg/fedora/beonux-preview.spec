@@ -52,7 +52,8 @@ python3 -I scripts/crate_licences.py > %{buildroot}%{_datadir}/licenses/%{name}/
 %{_prefix}/libexec/beonux-preview-reader
 %{_datadir}/applications/org.beonux.Preview.desktop
 %{_datadir}/bash-completion/completions/beonux-preview
-%{_datadir}/doc/%{name}/USER-MANUAL.md
+%dir %{_docdir}/%{name}
+%{_docdir}/%{name}/USER-MANUAL.md
 %{_datadir}/fish/vendor_completions.d/beonux-preview.fish
 %{_mandir}/man1/beonux-preview.1*
 %{_datadir}/zsh/site-functions/_beonux-preview
